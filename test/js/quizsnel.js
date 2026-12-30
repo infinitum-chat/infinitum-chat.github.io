@@ -1,11 +1,11 @@
 /* Quiz: de makkelijke editor voor een snelle quiz (server pb379, lib/quizsnel379.js). Iedereen maakt op het eigen scherm een paar vragen en daarna speel je ze meteen.
    snelMaak({ z, foto, zet, klaar }) geeft { el, zet(z), stop }; wat je typt gaat vanzelf naar de server, dus als de tijd om is telt wat af is gewoon mee. */
-import { _t } from './i18n.js?v=1.0.109';
-import { h, IC, toast, menu, seg, veld } from './quizui.js?v=1.0.29';
-import { fotoEl, klein, bewaarFoto, IK } from './quiznet.js?v=1.0.29';
-import { fotoZoek } from './quizfoto.js?v=1.0.0';
-import { leeg, mist } from './quizmaak.js?v=1.0.30';
-import { speler, zoek, schoon, wieAlles } from './quizgeluid.js?v=1.0.29';
+import { _t } from './i18n.js?v=1.0.110';
+import { h, IC, toast, menu, seg, veld } from './quizui.js?v=1.0.30';
+import { fotoEl, klein, bewaarFoto, IK } from './quiznet.js?v=1.0.30';
+import { fotoZoek } from './quizfoto.js?v=1.0.1';
+import { leeg, mist, vanTot, vanTotKeus } from './quizmaak.js?v=1.0.31';
+import { speler, zoek, schoon, wieAlles } from './quizgeluid.js?v=1.0.30';
 
 /* ideeën: [soort, vraag, antwoorden?]. '*' = de namen van de spelers */
 const IDEE = () => [
@@ -41,7 +41,8 @@ export function snelMaak(o) {
     if (v.s === 'beeld') { const g = h('input', { class: 'inp groot', maxLength: 120, value: v.g[0] || '', placeholder: _t('Typ het goede antwoord'), 'aria-label': _t('Het goede antwoord'), autocomplete: 'off', oninput: () => { const t = g.value.trim(); v.g = t ? [t] : []; her(); } }); return [veld(_t('Het goede antwoord'), g, _t('Kleine typfouten zijn ook goed'))]; }
     if (v.s === 'meer') return [h('div', { class: 'mk-os' }, v.o.map((x, k) => h('div', { class: 'mk-o k' + k + (x.g ? ' goed' : '') }, h('i', { text: 'ABCDEF'[k] }), h('input', { maxLength: 80, value: x.t, placeholder: k > 1 ? _t('Antwoord {0} (hoeft niet)', 'ABCDEF'[k]) : _t('Antwoord {0}', 'ABCDEF'[k]), 'aria-label': _t('Antwoord {0}', 'ABCDEF'[k]), oninput: (e) => { x.t = e.target.value; her(); } }), h('button', { type: 'button', class: 'mk-ok', html: IC.ok, 'aria-pressed': String(!!x.g), 'aria-label': _t('Dit is goed'), title: _t('Dit is goed'), onclick: () => { for (const y of v.o) y.g = y === x; her(); teken(); } })))), h('p', { class: 'hint', text: _t('Tik op het vinkje bij het goede antwoord.') })];
     if (v.s === 'waar') return [seg([[true, _t('Waar')], [false, _t('Niet waar')]], v.g, (g) => { v.g = g; her(); }, _t('Het goede antwoord'))];
-    const g = h('input', { class: 'inp groot smal', inputMode: 'decimal', value: v.g ?? '', placeholder: '0', 'aria-label': _t('Het goede getal'), oninput: () => { const t = g.value.trim().replace(',', '.'); v.g = t === '' || isNaN(+t) ? '' : +t; her(); } }); return [veld(_t('Het goede getal'), g, _t('Wie er het dichtst bij zit, krijgt de punten.'))];
+    const her2 = () => { her(); teken(); }, keus = vanTotKeus(v, () => { if (!v.vt) v.d = true; her2(); }); if (v.vt) return [keus, ...vanTot(v, her, her2, true)];
+    const g = h('input', { class: 'inp groot smal', inputMode: 'decimal', value: v.g ?? '', placeholder: '0', 'aria-label': _t('Het goede getal'), oninput: () => { const t = g.value.trim().replace(',', '.'); v.g = t === '' || isNaN(+t) ? '' : +t; her(); } }); return [keus, veld(_t('Het goede getal'), g, _t('Wie er het dichtst bij zit, krijgt de punten.'))];
   }
   function muziek(v, her) {
     if (!v.mz) { const uit = h('div', { class: 'mk-hits' }); let t = 0; const f = h('input', { class: 'inp groot', type: 'search', placeholder: _t('Zoek een nummer of artiest'), autocomplete: 'off', 'aria-label': _t('Zoek een nummer of artiest'), oninput: () => { clearTimeout(t); const w = f.value.trim(); if (w.length < 2) { uit.replaceChildren(); return; } t = setTimeout(async () => { try { const r = await zoek(w); uit.replaceChildren(...(r.length ? r.map((x) => h('button', { type: 'button', class: 'mk-hit', onclick: () => { v.mz = { b: 'pv', u: x.u, van: 0, duur: 30, t: x.t, a: x.a, h: x.h }; v.g = [schoon(x.t), x.t].filter((y, k, a) => y && a.indexOf(y) === k); if (!v.v.trim()) v.v = _t('Hoe heet dit nummer?'); her(); teken(); } }, x.h ? h('img', { src: x.h, alt: '', loading: 'lazy' }) : h('i'), h('span', {}, h('b', { text: x.t }), h('small', { text: x.a })))) : [h('p', { class: 'hint', text: _t('Niets gevonden.') })])); } catch (e) { if (e.name !== 'AbortError') uit.replaceChildren(h('p', { class: 'hint', text: _t('Zoeken lukt nu niet. Probeer het zo nog eens.') })); } }, 350); } }); return [f, uit]; }
