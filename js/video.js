@@ -1,6 +1,6 @@
-import { _t } from './i18n.js?v=1.0.104';
+import { _t } from './i18n.js?v=1.0.105';
 import { zsrect } from './zoom.js?v=1.2.21';
-import { metMacGeluid } from './macgeluid.js?v=1.0.6';
+import { metMacGeluid } from './macgeluid.js?v=1.0.7';
 /* Video's voor de Feed (pb366): opnemen, inkorten met een omslag, en kleiner maken. Alles gebeurt in de browser; de server krijgt een kant-en-klare mp4.
      opnemen(X, { max })          -> Promise<File|null>    camera met geluid, stopt vanzelf bij max seconden
      schermOpnemen(X)             -> Promise<File|null>    je scherm (computer), met geluid en als je wilt je microfoon. Mag langer dan een post: daarna kort je hem in

@@ -5078,6 +5078,7 @@ globalThis.__INF_EN = Object.assign(Object.create(null), {
 "Muziek alleen op dit scherm":"Music only on this screen",
 "Muziek bij de vragen":"Music with the questions",
 "Muziek bij iedereen":"Music for everyone",
+"Muziek bij posts":"Music on posts",
 "Muziek en geluid":"Music and sound",
 "Muziek erbij zetten":"Add music",
 "Muziek geluisterd":"Listening time",
