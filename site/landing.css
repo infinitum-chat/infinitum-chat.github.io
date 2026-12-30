@@ -276,8 +276,11 @@ h1 { font:800 clamp(38px, 5.2vw, 64px)/1.06 var(--font); letter-spacing:-.025em;
 @media (max-width:980px) { .nav-links:not(.open) .nv-g { display:none; } .nv-g > button { width:100%; padding:13px 14px; } .nv-g .nv-p { margin-left:auto; } .nv-vak { position:static; width:auto; transform:none; } .nv-g.open .nv-vak { padding:4px 6px 8px; } .nv-vak > div { box-shadow:none; } .nv-art { height:112px; } }
 @media (max-width:1060px) { .nv-g > button { padding-inline:10px; } } @media (min-width:981px) and (max-width:1060px) { .nv-g > button > svg:first-child { display:none; } }
 @media (prefers-reduced-motion:reduce) { .nv-vak, .nv-art i, .nv-p { transition:none !important; } }
-/* met Games erbij passen de icoontjes niet meer in de balk (die is hooguit 1184 breed): alleen nog in het menu op je telefoon */
-@media (min-width:981px) { .nav-in:has(:is(#navGames, #navFeed):not([hidden])) .nav-links > a svg, .nav-in:has(:is(#navGames, #navFeed):not([hidden])) .nv-g > button > svg:first-child { display:none; } } @media (max-width:980px) { .nav-links.open > a svg, .nav-links.open .nv-g > button > svg:first-child { display:block !important; } } .nav-cta { white-space:nowrap; flex:none; }
+/* Met Feed of Games erbij groeit de balk mee tot alles past, met icoontjes: hij wordt precies zo breed als nodig. Past dat niet op je scherm, dan gaan eerst de icoontjes weg. */
+@media (min-width:981px) { .nav-in:has(:is(#navGames, #navFeed):not([hidden])) { width:fit-content; min-width:min(1184px, 100% - 24px); max-width:calc(100% - 24px); } .nav-links a, .nv-g > button { white-space:nowrap; } }
+@media (min-width:981px) and (max-width:1319px) { .nav-in:has(:is(#navGames, #navFeed):not([hidden])) .nav-links > a svg, .nav-in:has(:is(#navGames, #navFeed):not([hidden])) .nv-g > button > svg:first-child { display:none; } }
+@media (min-width:1320px) and (max-width:1411px) { .nav-in:has(#navGames:not([hidden])):has(#navFeed:not([hidden])) { gap:14px; } .nav-in:has(#navGames:not([hidden])):has(#navFeed:not([hidden])) :is(.nav-links > a, .nv-g > button) { padding-inline:9px; gap:7px; } }
+@media (max-width:980px) { .nav-links.open > a svg, .nav-links.open .nv-g > button > svg:first-child { display:block !important; } } .nav-cta { white-space:nowrap; flex:none; }
 @media (min-width:981px) and (max-width:1180px) { .nav-links > a svg { display:none; } } @media (min-width:981px) and (max-width:1030px) { .nav-links > a, .nv-g > button { padding-inline:7px; } }
 @media (min-width:981px) and (max-width:1170px) { .nav-in:has(:is(#navGames, #navFeed):not([hidden])) .tl-knop span { display:none; } } .nav-links > a[hidden], .nav-links.open > a[hidden] { display:none; }
 /* Feed en Games allebei: iets krapper, dan past alles op een kleine laptop */

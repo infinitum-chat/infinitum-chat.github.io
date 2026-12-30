@@ -1,10 +1,11 @@
 /* De pagina /feed: de Feed bekijken zonder account (pb404, server: lib/feedgast404.js, POST /api/feed-open).
    Dezelfde code als in de app (js/feed.js met gast: true), met hier alleen wat die van de app nodig heeft. Kijken kan altijd; alles wat je wilt doen
    opent het venster om een account te maken. Dat gebeurt op twee plekken: bij de knop zelf (GATE), en voor de zekerheid bij elke vraag aan de server die niet over lezen gaat.
-     ?video   ?u=<profiel>   ?k=<onderwerp>   ?p=<post>   waar je bent, zodat de terugknop werkt en je een pagina kunt delen */
+     ?video   ?zoek   ?u=<profiel>   ?k=<onderwerp>   ?p=<post>   waar je bent, zodat de terugknop werkt en je een pagina kunt delen */
 import { _t, _x } from './i18n.js?v=1.0.108';
-import { createFeed } from './feed.js?v=1.0.63';
+import { createFeed } from './feed.js?v=1.0.64';
 import { geluidKnop } from './feedvid.js?v=1.0.55';
+import { ZOEK_IC } from './feedzoek.js?v=1.0.42';
 import { zsrect } from './zoom.js?v=1.2.21';
 const PB = 'https://infinitum-db.tail15ab2e.ts.net';   // zelfde adres als in js/db.js
 const $ = (s, r = document) => r.querySelector(s);
@@ -56,34 +57,34 @@ function richText(t) {
 }
 
 /* ---------- de server ---------- */
-const LEZEN = ['get', 'lijst', 'post', 'profiel', 'reacties', 'antwoorden', 'onder'];
+const LEZEN = ['get', 'lijst', 'post', 'profiel', 'reacties', 'antwoorden', 'onder', 'zoek', 'rechts']; let kanZoek = false;   // zoeken kan vanaf server pb406
 async function pbCall(pad, b) {
-  if (b.action === 'bekeken' || b.action === 'gekeken' || b.action === 'rechts') return { ok: true }; if (!LEZEN.includes(b.action)) { account({ hart: 'hart', rhart: 'hart', volg: 'volg', reageer: 'reageer', bewaar: 'bewaar', stem: 'stem' }[b.action], b.id); throw new Error(''); }
+  if (b.action === 'bekeken' || b.action === 'gekeken') return { ok: true }; if (b.action === 'rechts' && NAV.feed !== 'zoek') throw new Error(''); if (b.action === 'hypetop') return { posts: [] }; if (!LEZEN.includes(b.action)) { account({ hart: 'hart', rhart: 'hart', volg: 'volg', reageer: 'reageer', bewaar: 'bewaar', stem: 'stem' }[b.action], b.id); throw new Error(''); }
   let r; try { r = await fetch(PB + '/api/feed-open', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...b, ken: Object.keys(PROF).slice(-400) }) }); } catch { throw Object.assign(new Error(_t('Geen verbinding. Kijk of je internet het doet.')), { status: 0 }); }
-  const j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(_x(j.message || '') || _t('Er ging iets mis. Probeer het opnieuw.')), { status: r.status }); neem(j.mensen); return b.action === 'get' ? { ok: true, aan: j.aan, v: 18, now: j.now, gekozen: true, open: true, dicht: false } : j;
+  const j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(_x(j.message || '') || _t('Er ging iets mis. Probeer het opnieuw.')), { status: r.status }); neem(j.mensen); if (b.action === 'get') kanZoek = j.aan && j.v > 405; return b.action === 'get' ? { ok: true, aan: j.aan, v: 18, now: j.now, gekozen: true, open: true, dicht: false } : b.action === 'zoek' ? { ...j, mensen: j.wie || [] } : j;
 }
 
 /* ---------- de pagina ---------- */
 const S = { me: { uid: 'gast' }, profile: { username: '' }, started: true, tab: 'feed', unsub: {} }, NAV = { feed: 'jou' }, mob = matchMedia('(hover: none) and (pointer: coarse)').matches, plaatje = (u, groot) => (/^https:\/\//.test(u || '') ? h('div', { class: 'shop-art' + (groot ? ' big' : '') }, h('img', { src: u, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer', onerror: (e) => e.target.replaceWith(h('span', { class: 'shop-art-ic', html: I.palette })) })) : h('div', { class: 'shop-art' + (groot ? ' big' : '') }, h('span', { class: 'shop-art-ic', html: I.palette })));
-const niets = () => { /* bestaat alleen in de app */ }, adres = () => { const b = NAV.feed; return b === 'video' ? '?video' : b.startsWith('u:') ? '?u=' + encodeURIComponent(b.slice(2)) : b.startsWith('k:') ? '?k=' + encodeURIComponent(b.slice(2)) : ''; };
-const plek = () => { const q = new URLSearchParams(location.search), u = q.get('u') || '', k = q.get('k') || ''; return q.has('video') ? 'video' : /^[A-Za-z0-9_-]{1,40}$/.test(u) ? 'u:' + u : /^[#@]./.test(k) ? 'k:' + k.slice(0, 100) : 'jou'; };
+const niets = () => { /* bestaat alleen in de app */ }, adres = () => { const b = NAV.feed; return b === 'video' ? '?video' : b === 'zoek' ? '?zoek' : b.startsWith('u:') ? '?u=' + encodeURIComponent(b.slice(2)) : b.startsWith('k:') ? '?k=' + encodeURIComponent(b.slice(2)) : ''; };
+const plek = () => { const q = new URLSearchParams(location.search), u = q.get('u') || '', k = q.get('k') || ''; return q.has('video') ? 'video' : q.has('zoek') && kanZoek ? 'zoek' : /^[A-Za-z0-9_-]{1,40}$/.test(u) ? 'u:' + u : /^[#@]./.test(k) ? 'k:' + k.slice(0, 100) : 'jou'; };
 const tabs = () => document.querySelectorAll('.gf-tabs button').forEach((b) => { const aan = b.dataset.b === NAV.feed; b.classList.toggle('aan', aan); b.setAttribute('aria-current', aan ? 'page' : 'false'); });
 const showMain = () => { const a = adres(); if (a !== location.search) history.pushState(null, '', a || location.pathname); tabs(); FEED.teken(); };
 const FEED = createFeed({
-  gast: true, h, $, S, I, PROF, NAV, toast, avatar, gifAv, banner, richText, openDialog, closeDialog, pbCall, showMain, pb: true, isMobile: mob, base: () => PB, rect: zsrect, loadProfiles: niets, renderTabs: niets, renderSidebar: tabs, renderAdmin: niets, setTab: niets, profNieuw: niets, push: niets,
+  gast: true, gastZoek: () => kanZoek, h, $, S, I, PROF, NAV, toast, avatar, gifAv, banner, richText, openDialog, closeDialog, pbCall, showMain, pb: true, isMobile: mob, base: () => PB, rect: zsrect, loadProfiles: niets, renderTabs: niets, renderSidebar: tabs, renderAdmin: niets, setTab: niets, profNieuw: niets, push: niets,
   paintBig: verf, dlgKlas: (c) => dlg.classList.add('wide', ...c.split(' ')), bijSluiten: (f) => dlg.addEventListener('close', f, { once: true }), isBlocked: () => false, isMod: () => false, openProfile: niets, verhalen: () => ({ on: false, rij: () => null, muziek: null }), geluidBezig: () => false, mensen: () => [], opslagWijs: () => h('span'),
   gameIc: (n) => h('span', { class: 'gam-ic big', style: `--gh:${hash(n) % 360}`, html: I.game }), badgeIc: ['shield', 'calendar', 'star', 'diamond', 'plusTilt'], badgeT: (t) => _x(t), shopArt: (it, groot) => plaatje(it.image, groot), shopSoort: () => _t('Sparks-ontwerp'), shopOpen: () => null, vlam: '../assets/streakr-flame.svg', BAN: [720, 179]
 });
 const melding = (t, d, ...k) => $('#main').replaceChildren(h('div', { class: 'gf-dicht' }, h('h1', { text: t }), h('p', { text: d }), k));
 function kop() {
-  $('#kop').replaceChildren(h('a', { class: 'gf-logo', href: '../', 'aria-label': _t('Naar de homepage') }, h('img', { src: document.documentElement.dataset.theme === 'light' ? '../assets/logo-dark.svg' : '../assets/infinitum-logo.svg', alt: 'Infinitum' })), h('nav', { class: 'gf-tabs', 'aria-label': 'Feed' }, [['jou', _t('Voor jou')], ['video', _t('Video’s')]].map(([b, t]) => h('button', { type: 'button', 'data-b': b, text: t, onclick: () => FEED.ga(b) }))),
+  $('#kop').replaceChildren(h('a', { class: 'gf-logo', href: '../', 'aria-label': _t('Naar de homepage') }, h('img', { src: document.documentElement.dataset.theme === 'light' ? '../assets/logo-dark.svg' : '../assets/infinitum-logo.svg', alt: 'Infinitum' })), h('nav', { class: 'gf-tabs', 'aria-label': 'Feed' }, [['jou', _t('Voor jou')], ['video', _t('Video’s')]].map(([b, t]) => h('button', { type: 'button', 'data-b': b, text: t, onclick: () => FEED.ga(b) })), kanZoek ? h('button', { type: 'button', 'data-b': 'zoek', onclick: () => FEED.ga('zoek') }, h('i', { html: ZOEK_IC.zoek }), _t('Zoeken')) : null),
     h('div', { class: 'gf-re' }, geluidKnop(h), h('a', { href: app(false), text: _t('Inloggen') }), h('a', { class: 'vol', href: app(true), text: _t('Account maken') }))); tabs();
 }
 async function begin() {
   kop(); $('#main').replaceChildren(h('div', { class: 'pane fd' }, h('div', { class: 'fd-laad' })));
   let r; try { r = await pbCall('', { action: 'get' }); } catch (e) { if (e.status === 404 || e.status === 405) r = { aan: false }; else { melding(_t('De Feed laadt niet'), e.message, h('button', { type: 'button', text: _t('Opnieuw proberen'), onclick: begin })); return; } }
   if (!r.aan) { document.body.classList.add('dicht'); melding(_t('De Feed is nog niet open'), _t('Kom later terug. Chatten met je vrienden kan al wel.'), h('a', { href: '../', text: _t('Naar de homepage') })); return; }
-  FEED.begin(); FEED.neem(r); NAV.feed = plek(); tabs(); FEED.teken(); const p = new URLSearchParams(location.search).get('p') || ''; if (/^[a-z0-9]{15}$/.test(p)) FEED.openPost(p);
+  if (kanZoek) kop(); FEED.begin(); FEED.neem(r); NAV.feed = plek(); tabs(); FEED.teken(); const p = new URLSearchParams(location.search).get('p') || ''; if (/^[a-z0-9]{15}$/.test(p)) FEED.openPost(p);
   addEventListener('popstate', () => { closeDialog(); FEED.ga(plek(), true); });
 }
 begin();
