@@ -1,4 +1,4 @@
-/* De nagebouwde app bovenaan de homepage: tabbladen, chats, een melding waar je op kunt antwoorden, en de knopjes bij "Nieuw" en "Kies je achtergrond".
+/* De nagebouwde app bovenaan de homepage: tabbladen, chats, een melding waar je op kunt antwoorden, de Feed, en de knopjes bij "Nieuw" en "Kies je achtergrond".
    Alles gebeurt alleen op deze pagina: er wordt niets verstuurd of bewaard. */
 const ENG = document.documentElement.lang === 'en', T = (nl, en) => (ENG ? en : nl), $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -61,19 +61,31 @@ kaart.querySelector('form').addEventListener('submit', (e) => { e.preventDefault
 // pas als het venster in beeld is
 if ('IntersectionObserver' in window) { const io = new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting)) { io.disconnect(); setTimeout(toon, 1400); } }, { threshold: .3 }); io.observe(ap); } else toon();
 
-/* ---------- groepje kiezen ---------- */
-const jm = $('jmDemo');
-if (jm) {   // overslaan: het volgende nummer schuift door, het oude gaat achteraan
-  const N = [[T('Nachtfiets', 'Night Ride'), 'Milan'], [T('Dakterras', 'Rooftop'), 'Lotte'], [T('Halte 12', 'Stop 12'), T('jou', 'you')]].map((x, i) => [...x, 'jm-hoes h' + (i + 1)]), rij = [jm.querySelector('.jm-nu'), ...jm.querySelectorAll('li')], balk = jm.querySelector('.jm-balk > i'), noot = jm.querySelector('svg');
-  jm.querySelector('button').addEventListener('click', () => {
-    N.push(N.shift()); rij.forEach((r, i) => { r.querySelector('b').textContent = N[i][0]; r.querySelector('small').textContent = T('gekozen door ', 'picked by ') + N[i][1]; r.querySelector('.jm-hoes').className = N[i][2]; });
-    rij[0].querySelector('.jm-hoes').append(noot); balk.style.animation = 'none'; void balk.offsetWidth; balk.style.animation = '';
-  });
-}
-const sw = $('swKies');
-sw?.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; for (const x of sw.querySelectorAll('button')) x.setAttribute('aria-pressed', String(x === b)); $('swT').textContent = b.dataset.u === '0' ? T('Dit wolkje blijft staan tot je het weghaalt', 'This bubble stays until you remove it') : T('Dit wolkje verdwijnt na ', 'This bubble disappears after ') + b.textContent; });
-const ik = $('ikDemo');
-ik?.querySelector('button').addEventListener('click', (e) => { const b = e.currentTarget, aan = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(aan)); b.querySelector('span').textContent = aan ? T('Gestemd', 'Voted') : T('Stem', 'Vote'); b.querySelector('b').textContent = aan ? '42' : '41'; ik.style.setProperty('--v', aan ? '74%' : '62%'); });
+/* ---------- de Feed: kiezen wat je ziet, hartjes, een poll ---------- */
+const nav = $('fdNav'), rol = $('fdRol'), poll = $('fdPoll');
+nav.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  for (const x of nav.querySelectorAll('button')) { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); }
+  for (const a of rol.children) a.hidden = !a.dataset.w.split(' ').includes(b.dataset.w);
+  rol.scrollTop = 0;
+});
+const hartje = (b, aan) => { b.setAttribute('aria-pressed', String(aan)); b.querySelector('b').textContent = +b.dataset.n + (aan ? 1 : 0); };
+for (const b of document.querySelectorAll('.fp-h')) b.addEventListener('click', () => hartje(b, b.getAttribute('aria-pressed') !== 'true'));
+poll.addEventListener('click', (e) => {
+  const k = e.target.closest('button'); if (!k) return; const l = [...poll.children], n = (b) => +b.dataset.n + (b === k ? 1 : 0), som = l.reduce((a, b) => a + n(b), 0);
+  for (const b of l) { const p = Math.round(n(b) / som * 100), t = b.querySelector('b'); b.setAttribute('aria-pressed', String(b === k)); b.style.setProperty('--p', p + '%'); t.textContent = p + '%'; t.hidden = false; }
+});
+const foto = $('fpDemo')?.querySelector('.fp-f');
+foto?.addEventListener('dblclick', () => { hartje($('fpDemo').querySelector('.fp-h'), true); foto.classList.remove('pop'); void foto.offsetWidth; foto.classList.add('pop'); });
+foto?.addEventListener('keydown', (e) => { if (e.key === 'Enter') foto.dispatchEvent(new Event('dblclick')); });
+const hy = $('hyDemo');
+hy?.querySelector('button').addEventListener('click', (e) => { const b = e.currentTarget; if (b.getAttribute('aria-pressed') === 'true') return; b.setAttribute('aria-pressed', 'true'); b.querySelector('b').textContent = +hy.dataset.n + 1; $('hyT').textContent = T('Gehypet! Nog 2 deze week', 'Hyped! 2 left this week'); });
+const op = $('opDemo');
+op?.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return; const open = b.dataset.k === 'open'; for (const x of op.querySelectorAll('button')) x.setAttribute('aria-pressed', String(x === b));
+  $('opV').textContent = open ? T('128 volgers', '128 followers') : T('9 volgers', '9 followers');
+  $('opT').textContent = open ? T('Iedereen op de Feed kan je volgen en deze posts zien.', 'Everyone on the Feed can follow you and see these posts.') : T('Je keurt elke volger eerst goed. Alleen zij zien deze posts.', 'You approve every follower first. Only they see these posts.');
+});
 
 /* ---------- achtergrond ---------- */
 const bg = $('bgKies'), MAP = new URL('../assets/', import.meta.url).href;

@@ -7,7 +7,7 @@ import { _t, _ta, _df } from './i18n.js?v=1.0.107';
    Wie de statistieken ziet bepaal je in Instellingen -> Privacy -> Muziekprofiel. Songteksten haalt je eigen browser op bij LRCLIB (alleen titel, artiest, album en duur). */
 
 import { zp, zvw, zvh, zrect } from './zoom.js?v=1.2.21';
-import { zetWachter } from './pip.js?v=2.4.95';
+import { zetWachter } from './pip.js?v=2.4.96';
 import { zeker } from './zeker.js?v=1.0.36';   // pb241: GUI-schaal (slepen van de venstertjes)
 
 const LRC = 'https://lrclib.net/api/';

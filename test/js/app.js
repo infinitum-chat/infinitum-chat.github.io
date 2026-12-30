@@ -19,16 +19,16 @@ import { createFeed, FEED_IC } from './feed.js?v=1.0.62';   // pb364: de Feed
 import { createStreakr } from './streakr.js?v=2.3.119';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.69';
 import { createLastfm } from './lastfm.js?v=2.4.139';
-import { createMusicProfile } from './musicprofile.js?v=1.3.99';   // pb222
+import { createMusicProfile } from './musicprofile.js?v=1.3.100';   // pb222
 import { flits } from './flits.js?v=1.0.0';
 import { createStatus } from './status.js?v=1.0.7';   // pb402: je status als wolkje
 import { createGames, GAME_IC, playTime } from './games.js?v=1.0.104';   // pb306: wat je speelt
 import { createJam, JAM_IC } from './jam.js?v=1.0.57';   // pb359: samen luisteren
 import { createPlayer } from './player.js?v=1.0.107';   // pb249: je muziekapp bedienen + afspeellijsten (testsite)
 import './fs-idle.js?v=2.4.2';
-import { createCalls } from './call.js?v=2.4.103';
-import { createHerlaad } from './herlaad.js?v=1.0.5';
-import { createVoice, VIC } from './voice.js?v=2.4.103';
+import { createCalls } from './call.js?v=2.4.104';
+import { createHerlaad } from './herlaad.js?v=1.0.6';
+import { createVoice, VIC } from './voice.js?v=2.4.104';
 import { dockRefresh, laag } from './dock.js?v=2.0.103';
 import { createGiveaways, CADEAU } from './giveaways.js?v=1.0.73';
 import { createShop } from './shoppg.js?v=1.0.71';
@@ -58,7 +58,7 @@ import { createWachtrij } from './wachtrij.js?v=1.0.0';
 import { zeker, vulIn } from './zeker.js?v=1.0.36';
 import { createMeldingen } from './melding.js?v=1.0.39';
 
-const APP_VERSION = 'v3.5.0';
+const APP_VERSION = 'v4.0.0';
 // telefoon of tablet? Niet alleen op de aanwijzer vertrouwen: sommige Samsung-telefoons (en geïnstalleerde apps) melden hover/fine pointer
 // Een Android-tablet (Samsung, Chrome) doet zich vaak voor als "Linux-computer", soms zelfs met een muisaanwijzer (S Pen). Eraan te herkennen: een
 // aanraakscherm, én iets dat een echte Linux-pc niet heeft: window.orientation, een ARM-chip of je vinger als hoofdaanwijzer.
