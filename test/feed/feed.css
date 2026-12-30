@@ -6,6 +6,7 @@ body.gf { display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100vh;
 .gf-logo { justify-self: start; } .gf-logo img { display: block; width: auto; height: 30px; }
 .gf-tabs { display: flex; gap: 4px; }
 .gf-tabs button { padding: 10px 18px; border: 0; border-radius: 12px; background: none; color: var(--muted); font-size: 15.5px; font-weight: 650; transition: color .2s, background .2s; }
+.gf-tabs button:has(> i) { display: inline-flex; align-items: center; gap: 7px; } .gf-tabs i { display: grid; } .gf-tabs svg { width: 18px; height: 18px; }
 .gf-tabs button:hover { color: var(--text); }
 .gf-tabs .aan { color: var(--text); background: rgb(127 127 160 / .18); }
 .gf-re { display: flex; align-items: center; gap: 8px; justify-self: end; }
