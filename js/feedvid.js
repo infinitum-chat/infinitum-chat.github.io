@@ -1,9 +1,11 @@
-import { _t } from './i18n.js?v=1.0.104';
-import { klok } from './video.js?v=1.0.42';
+import { _t } from './i18n.js?v=1.0.105';
+import { klok } from './video.js?v=1.0.43';
 /* Video's kijken op de Feed (pb366). Hoort bij js/feed.js, dat alles geeft wat hier nodig is (C).
    - film(p, f, los)  een video in een post: speelt met geluid zodra hij goed in beeld is, één tegelijk. Niet tijdens een gesprek of een jam (C.bezig), en niet als je het geluid bij zo'n video uitzette (dat onthoudt dit apparaat). Tik = verder in het kopje Video's.
+   - Waar je in een video was, blijft even bewaard (PLEK): van de lijst naar Video's, naar een ander tabblad en terug.
+   - Vinger vasthouden op een video: aan de zijkant 2x zo snel zolang je vasthoudt, in het midden het menu.
    - eind(aan)  er is niets meer: de laatste bladzijde zegt dat (js/feed.js vult hem)
-   - bouw(pane) / plak(l)  het kopje Video's: één video per keer, vegen, scrollen of pijltjes voor de volgende. Alleen die in beeld en die erna zijn geladen.
+   - bouw(pane) / plak(l)  het kopje Video's: één video per keer, vegen, scrollen of pijltjes voor de volgende. De video in beeld laadt eerst; pas als die genoeg heeft de volgende, en daarna alvast het begin van die erna.
    Of video's vanzelf spelen, onthoudt dit apparaat (Instellingen -> Weergave). Bij databesparing of minder beweging doen ze dat niet. */
 const svg = (p, f) => `<svg viewBox="0 0 24 24" fill="${f || 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 const NOOT = '<path d="M9 17.500V6l10-2v11.500"/><circle cx="6.500" cy="17.500" r="2.500"/><circle cx="16.500" cy="15.500" r="2.500"/>', IC = { noot: svg(NOOT), nootUit: svg(NOOT + '<path d="M3.500 3.500l17 17"/>'), speel: svg('<path d="M8 5.500l11 6.500-11 6.500z"/>', 'currentColor'), geluid: svg('<path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/>'), stil: svg('<path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM16 9.500l5 5M21 9.500l-5 5"/>'), op: svg('<path d="M5 15l7-7 7 7"/>'), neer: svg('<path d="M5 9l7 7 7-7"/>'), terug: svg('<path d="M15 5l-7 7 7 7"/>'), meer: svg('<circle cx="5" cy="12" r="1.600"/><circle cx="12" cy="12" r="1.600"/><circle cx="19" cy="12" r="1.600"/>', 'currentColor') };
@@ -20,6 +22,8 @@ export const GEL = (() => {
   // mz = muziek bij posts aan (los van de video's)
   return { get aan() { return aan; }, get v() { return v; }, get mz() { return mz; }, bij: (f) => l.add(f), zet(a, n, zelf_) { aan = !!a; if (n) v = Math.min(1, Math.max(.05, n)); bewaar(zelf_); }, zetMz(a) { mz = !!a; if (mz) aan = true; bewaar(); } };
 })();
+const PLEK = new Map(), plekZet = (f, t) => { if (t > .3) PLEK.set(f.v, [t, Date.now()]); else PLEK.delete(f.v); };
+function plekHaal(v, f) { const q = PLEK.get(f.v); PLEK.delete(f.v); if (!q || Date.now() - q[1] > 6e5 || (f.d && q[0] > f.d - .5)) return; const zet = () => { try { v.currentTime = q[0]; } catch { /* dan vanaf het begin */ } }; if (v.readyState) zet(); else v.addEventListener('loadedmetadata', zet, { once: true }); }
 const verfGel = () => { for (const el of document.querySelectorAll('.fd-gl, .fd-gt, .fd-gz')) el.verf?.(); }; GEL.bij(verfGel);
 // een muzieknootje: muziek bij posts uit of weer aan, de video's houden hun geluid
 export function muziekKnop(h) {
@@ -33,8 +37,8 @@ export function geluidVak(h) {
 // op een telefoon: een knopje bij de kopjes, met de schuif eronder
 export function geluidKnop(h) {
   let pop = null; const dicht = () => { pop?.remove(); pop = null; b.setAttribute('aria-expanded', 'false'); removeEventListener('pointerdown', buiten, true); }, buiten = (e) => { if (!b.isConnected || (!pop.contains(e.target) && !b.contains(e.target))) dicht(); };
-  const b = h('button', { class: 'fd-gt', type: 'button', onclick: () => { if (!volKan) { GEL.zet(!GEL.aan, 0, true); return; } if (pop) { dicht(); return; } pop = h('div', { class: 'fd-gp' }, geluidVak(h)); b.after(pop); b.setAttribute('aria-expanded', 'true'); addEventListener('pointerdown', buiten, true); } });
-  b.verf = () => { b.innerHTML = GEL.aan ? IC.geluid : IC.stil; b.setAttribute('aria-label', volKan ? _t('Geluid') : GEL.aan ? _t('Geluid uitzetten') : _t('Geluid aanzetten')); }; b.verf(); return b;
+  const b = h('button', { class: 'fd-gt', type: 'button', onclick: () => { if (pop) { dicht(); return; } const m = muziekKnop(h), rij = h('div', { class: 'fd-gl fd-gmz', onclick: (e) => { if (!m.contains(e.target)) m.click(); } }, m, h('span', { text: _t('Muziek bij posts') })); pop = h('div', { class: 'fd-gp' }, geluidVak(h), rij); b.after(pop); b.setAttribute('aria-expanded', 'true'); addEventListener('pointerdown', buiten, true); } });
+  b.verf = () => { b.innerHTML = GEL.aan ? IC.geluid : IC.stil; b.setAttribute('aria-label', _t('Geluid')); }; b.verf(); return b;
 }
 
 export function createKijk(C) {
@@ -77,9 +81,9 @@ export function createKijk(C) {
   };
   function film(p, f, los) {
     const v = h('video', { poster: C.url(f.p), playsinline: true, loop: true, preload: 'none' }), duur = h('em', { class: 'fd-vk-d', text: klok(f.d) }), g = h('button', { class: 'fd-vg', type: 'button', hidden: true }), pl = h('span', { class: 'fd-vpl', html: IC.speel }), el = h('div', { class: 'fd-vs' }, v, pl, duur, g); v.muted = true;
-    v.solo = p.mz?.solo; const verfG = () => knopG(g, !v.muted); verfG(); el.start = () => { if (!v.src) v.src = C.url(f.v); speel(v, mag(), () => { luidW = true; verfG(); }); verfG(); }; el.stop = () => v.pause(); v.addEventListener('playing', () => { el.classList.add('loopt'); g.hidden = !!v.solo; verfG(); }); v.addEventListener('pause', () => el.classList.remove('loopt')); v.addEventListener('timeupdate', () => { if (v.currentTime) duur.textContent = klok(Math.max(0, f.d - v.currentTime)); });
+    v.solo = p.mz?.solo; const verfG = () => knopG(g, !v.muted); verfG(); el.start = () => { if (!v.src) { v.src = C.url(f.v); plekHaal(v, f); } speel(v, mag(), () => { luidW = true; verfG(); }); verfG(); }; el.stop = () => v.pause(); v.addEventListener('pause', () => plekZet(f, v.currentTime)); v.addEventListener('playing', () => { el.classList.add('loopt'); g.hidden = !!v.solo; verfG(); }); v.addEventListener('pause', () => el.classList.remove('loopt')); v.addEventListener('timeupdate', () => { if (v.currentTime) duur.textContent = klok(Math.max(0, f.d - v.currentTime)); });
     g.onclick = (e) => { e.stopPropagation(); zetL(v.muted); if (luid && !GEL.aan) GEL.zet(true); demp(v, luid); verfG(); }; el.geluid = () => { const liep = !v.paused; v.volume = GEL.v; demp(v, mag()); verfG(); if (liep && v.paused) el.start(); }; let t = 0;   // geluid(): sommige browsers zetten hem stil als er geluid bij komt zonder tik
-    el.onclick = () => { if (t) { clearTimeout(t); t = 0; C.dubbel(p, el); return; } t = setTimeout(() => { t = 0; if (los) { el.uit = !v.paused; el.tik = v.paused; if (v.paused) { nu = el; el.start(); } else v.pause(); } else C.kijk(p, f); }, 260); };
+    el.onclick = () => { if (t) { clearTimeout(t); t = 0; C.dubbel(p, el); return; } t = setTimeout(() => { t = 0; if (los) { el.uit = !v.paused; el.tik = v.paused; if (v.paused) { nu = el; el.start(); } else v.pause(); } else { plekZet(f, v.currentTime); C.kijk(p, f); } }, 260); };
     telt(v, p, f, false); io?.observe(el); return el;
   }
 
@@ -89,7 +93,7 @@ export function createKijk(C) {
   function bouw(pane, o) {
     const vb = h('div', { class: 'fd-vb', tabindex: '-1' }), op = h('button', { type: 'button', html: IC.op, title: _t('Vorige video'), 'aria-label': _t('Vorige video'), onclick: () => stap(-1) }), neer = h('button', { type: 'button', html: IC.neer, title: _t('Volgende video'), 'aria-label': _t('Volgende video'), onclick: () => stap(1) });
     const terug = o.terug ? h('button', { class: 'fd-vterug', type: 'button', html: IC.terug, 'aria-label': _t('Terug'), onclick: o.terug }) : null; pane.append(vb, h('div', { class: 'fd-vpij' }, op, neer), terug || '', terug ? h('div', { class: 'fd-vgel' }, geluidKnop(h)) : ''); pane.toggleAttribute('data-terug', !!terug);   // zonder kopjes: het geluid rechtsboven
-    V = { pane, vb, l: [], nu: null, op, neer, o, voet: h('div', { class: 'fd-voet' }) }; vb.append(V.voet); V.io = new IntersectionObserver((l) => { for (const e of l) if (e.isIntersecting && e.intersectionRatio > .6) { if (e.target.x) actief(e.target.x); else if (V?.klaar) opEind(true); } }, { root: vb, threshold: [.61] });
+    V = { pane, vb, l: [], nu: null, op, neer, o, voet: h('div', { class: 'fd-voet' }) }; vb.append(V.voet); V.io = new IntersectionObserver((l) => { for (const e of l) if (e.isIntersecting && e.intersectionRatio > .5) { if (e.target.x) actief(e.target.x); else if (V?.klaar) opEind(true); } }, { root: vb, threshold: [.51] });
     // een laag scherm (kleine telefoon): de knoppen naast de video verdelen de hoogte die er is; op een heel laag scherm staan sturen en bewaren in het menu
     const maat = () => { const n = vb.clientHeight; if (!n) return; pane.toggleAttribute('data-kort', n < 570); pane.toggleAttribute('data-krap', n < 345); }; maat();
     new ResizeObserver(() => { maat(); const i = V?.l.indexOf(V.nu); if (V?.vb === vb && i > 0 && !V.eind && vb.clientHeight && Math.abs(vb.scrollTop - V.nu.el.offsetTop) > 4 && Date.now() - (V.rol || 0) > 400) vb.scrollTop = V.nu.el.offsetTop; }).observe(vb); vb.addEventListener('scroll', () => { V && (V.rol = Date.now()); }, { passive: true });
@@ -101,9 +105,17 @@ export function createKijk(C) {
   const pijl = () => { if (!V) return; V.l = V.l.filter((x) => x.el.isConnected); const i = V.l.indexOf(V.nu); V.op.disabled = i < 1 && !V.eind; V.neer.disabled = V.eind || (i >= V.l.length - 1 && !V.klaar); };
   function stap(d) { if (!V) return; pijl(); const i = V.l.indexOf(V.nu) + (V.eind && d < 0 ? 0 : d), x = V.eind && d > 0 ? null : V.l[i], el = x?.el || (d > 0 && V.klaar && !V.eind && i === V.l.length ? V.voet : null); if (el) V.vb.scrollTo({ top: el.offsetTop, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }
   // alleen de video in beeld en die ernaast laden
-  const rond = () => { const i = V.l.indexOf(V.nu); V.l.forEach((y, j) => { const mag = Math.abs(j - i) <= 1; if (mag && !y.v.src) { y.v.preload = j >= i ? 'auto' : 'metadata'; y.v.src = C.url(y.f.v); } else if (!mag && y.v.src) { y.v.removeAttribute('src'); y.v.load(); } }); };
+  /* Niet alles tegelijk van de server vragen: de video in beeld gaat voor. Heeft die genoeg (of duurt het langer dan 2,5 tel), dan de volgende, en daarna alleen het begin van die erna. Bij databesparing of traag internet blijft het bij één. */
+  const zuinig = () => { const c = navigator.connection; return !!c?.saveData || /(^|-)2g$|^3g$/.test(c?.effectiveType || ''); };
+  const rond = () => {
+    if (!V) return; const i = V.l.indexOf(V.nu), n1 = V.l[i]?.vol, n2 = n1 && V.l[i + 1]?.vol && !zuinig();
+    V.l.forEach((y, j) => {
+      const d = j - i, wil = d === 0 || (d === 1 && n1) ? 'auto' : d === -1 || (d === 2 && n2) ? 'metadata' : '', houd = d >= -1 && d <= 2;
+      if (wil) { if (y.v.preload !== wil && (wil === 'auto' || !y.v.src)) y.v.preload = wil; if (!y.v.src) y.v.src = C.url(y.f.v); } else if (!houd && y.v.src) { y.v.removeAttribute('src'); y.v.load(); y.vol = false; }
+    });
+  };
   function actief(x) {
-    if (!V) return; if (V.nu === x) { opEind(false); return; } V.eind = false; const oud = V.nu; V.nu = x; if (oud) { oud.v.pause(); oud.wil = false; } pijl(); const i = V.l.indexOf(x);
+    if (!V) return; if (V.nu === x) { opEind(false); return; } V.eind = false; const oud = V.nu; V.nu = x; oud?.los(); if (!oud) plekHaal(x.v, x.f); setTimeout(() => { if (V?.nu === x && !x.vol) { x.vol = true; rond(); } }, 2500); if (oud) { oud.v.pause(); oud.wil = false; } pijl(); const i = V.l.indexOf(x);
     rond(); if (oud && oud.v.src) oud.v.currentTime = 0;
     x.wil = true; x.start(); V.o.bij?.(i, V.l.length, x.p);
   }
@@ -117,6 +129,19 @@ export function createKijk(C) {
     const verf = () => { act.replaceChildren(...C.acties(p), h('button', { type: 'button', class: 'fd-vm', html: IC.meer, 'aria-label': _t('Meer opties'), 'aria-haspopup': 'menu', onclick: (e) => C.menu(e, p) })); knopG(g, luidV && GEL.aan); };
     x.el = h('section', { class: 'fd-v', 'data-fp': p.id, style: `--r:${r.toFixed(4)}` }, vlak, act); x.el.x = x; x.el.verf = verf; verf(); v.solo = p.mz?.solo;
     x.start = () => { vlak.classList.remove('stil'); speel(v, luidV, () => { luidV = false; V?.l.forEach((y) => knopG(y.g, false)); }); }; g.onclick = () => { const uit = !(luidV && GEL.aan); if (uit) luidV = true; GEL.zet(uit); };
+    x.los = () => { clearTimeout(ht); ht = 0; if (snel) { snel.remove(); snel = null; v.playbackRate = 1; vlak.classList.remove('snel'); } };
+    /* vinger (geen muis) vasthouden: zijkant = sneller, midden = menu. Het loslaten telt dan niet als tik. */
+    let ht = 0, snel = null, hx = 0, hy = 0, na = false; vlak.addEventListener('pointerdown', (e) => {
+      na = false; x.los(); if (e.pointerType === 'mouse' || !e.isPrimary || e.target.closest('.fd-vo, .fd-vl')) return; hx = e.clientX; hy = e.clientY;
+      ht = setTimeout(() => {
+        ht = 0; if (V?.nu !== x) return; na = true; try { navigator.vibrate?.(12); } catch { /* mag niet */ } const r = vlak.getBoundingClientRect(), k = (hx - r.left) / r.width;
+        if (k > .3 && k < .7) { const el = act.querySelector('.fd-vm'); C.menu({ stopPropagation() {}, currentTarget: el }, p); return; }
+        if (v.paused) { x.wil = true; x.start(); } v.playbackRate = 2; snel = h('span', { class: 'fd-2x' }, '2×'); vlak.append(snel); vlak.classList.add('snel');
+      }, 380);
+    });
+    vlak.addEventListener('pointermove', (e) => { if (ht && Math.hypot(e.clientX - hx, e.clientY - hy) > 10) x.los(); }); for (const w of ['pointerup', 'pointercancel', 'pointerleave']) vlak.addEventListener(w, () => x.los());
+    vlak.addEventListener('contextmenu', (e) => { if (na || ht) e.preventDefault(); }); vlak.addEventListener('click', (e) => { if (!na) return; na = false; e.stopImmediatePropagation(); e.stopPropagation(); }, true);   // het menu blijft staan na het loslaten
+    v.addEventListener('canplaythrough', () => { if (!x.vol) { x.vol = true; rond(); } });
     x.wissel = () => { if (v.paused) { x.wil = true; x.start(); } else { x.wil = false; v.pause(); vlak.classList.add('stil'); } }; let tk = 0; vlak.addEventListener('click', (e) => { if (e.target.closest('.fd-vo, .fd-vl')) return; if (tk) { clearTimeout(tk); tk = 0; C.dubbel(p, vlak, e); return; } tk = setTimeout(() => { tk = 0; x.wissel(); }, 240); });
     let sl = false; v.addEventListener('timeupdate', () => { if (!sl) { balk.value = v.duration ? v.currentTime / v.duration * 1000 : 0; balk.style.setProperty('--v', balk.value / 10 + '%'); } }); balk.addEventListener('input', () => { sl = true; balk.style.setProperty('--v', balk.value / 10 + '%'); if (v.duration) v.currentTime = balk.value / 1000 * v.duration; }); balk.addEventListener('change', () => { sl = false; });
     telt(v, p, f, true); v.addEventListener('waiting', () => vlak.classList.add('laadt')); v.addEventListener('playing', () => vlak.classList.remove('laadt')); v.addEventListener('error', () => { if (v.src && V?.nu === x) { vlak.classList.remove('laadt'); vlak.classList.add('stil'); C.toast(_t('Deze video wil niet afspelen.')); } }); return x;
@@ -125,5 +150,5 @@ export function createKijk(C) {
     if (!V?.pane.isConnected || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open], .stk-cam, .mk-laag, .fd-plaag, .em-pop:not([hidden])') || (e.target.closest?.('input, textarea, select, [contenteditable="true"]') && !e.target.matches('.fd-vl'))) return; const k = e.key;
     if (k === 'ArrowDown' || k === 'PageDown') stap(1); else if (k === 'ArrowUp' || k === 'PageUp') stap(-1); else if (k === ' ' && !e.target.closest?.('button')) V.nu?.wissel(); else if (k === 'm' || k === 'M') V.nu?.g.click(); else return; e.preventDefault();
   }, true);
-  return { film, bouw, plak, eind, boven: () => V?.vb.scrollTo({ top: 0, behavior: V.l.length > 6 ? 'auto' : 'smooth' }), weg: () => { if (!V) return; V.io.disconnect(); for (const x of V.l) { x.wil = false; x.v.pause(); } V = null; }, open: () => !!V?.pane.isConnected };
+  return { film, bouw, plak, eind, boven: () => V?.vb.scrollTo({ top: 0, behavior: V.l.length > 6 ? 'auto' : 'smooth' }), weg: () => { if (!V) return; V.io.disconnect(); if (V.nu) { V.nu.los(); plekZet(V.nu.f, V.nu.v.currentTime); } for (const x of V.l) { x.wil = false; x.v.pause(); if (x.v.src) { x.v.removeAttribute('src'); x.v.load(); } } V = null; }, open: () => !!V?.pane.isConnected };
 }

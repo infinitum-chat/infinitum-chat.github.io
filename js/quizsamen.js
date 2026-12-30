@@ -2,9 +2,9 @@
      samen    iedereen ziet en verandert alles; we sturen alleen wat er veranderde (verschil), zodat niemand het werk van een ander overschrijft
      rondes   iedereen maakt eigen rondes en ziet die van een ander niet
    Hier staan: het samenvoegen, het venster Samen maken, en wie-je-bent voor wie zonder account meemaakt (alleen in deze browser). */
-import { _t } from './i18n.js?v=1.0.104';
-import { h, IC, toast, menu, venster, vraag as zeker, seg, schuif, veld, kies, ls, id as nieuwId } from './quizui.js?v=1.0.24';
-import { api, brug, push, volg, IK, fotoEl } from './quiznet.js?v=1.0.24';
+import { _t } from './i18n.js?v=1.0.105';
+import { h, IC, toast, menu, venster, vraag as zeker, seg, schuif, veld, kies, ls, id as nieuwId } from './quizui.js?v=1.0.25';
+import { api, brug, push, volg, IK, fotoEl } from './quiznet.js?v=1.0.25';
 
 /* ---------- wat veranderde er, en dat ergens op toepassen ---------- */
 const h_ = () => nieuwId(8), kaal = (x) => JSON.parse(JSON.stringify(x, (k, v) => (k.startsWith('_') ? undefined : v))), eq = (a, b) => JSON.stringify(a) === JSON.stringify(b), META = ['t', 'u', 'stijl'], rk = (r) => { const o = { ...r }; delete o.v; return o; }, alleV = (q) => new Map(q.r.flatMap((r) => r.v.map((v) => [v.id, { r: r.id, v }])));
