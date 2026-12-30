@@ -1,7 +1,7 @@
 /* Tag: alles wat je op het speelveld ziet. De baan en de achtergrond komen uit tagachter.js; hier staat wat er op beweegt. Alles is zelf getekend. */
 import { W, H, T, KOL, RIJ, plank, BR, HO, BAND } from './tagbaan.js?v=1.0.2';
-import { plaatje, D } from './tagpop.js?v=1.0.6';
-import { achter, blokken, plankje } from './tagachter.js?v=1.0.0';
+import { plaatje, D } from './tagpop.js?v=1.0.7';
+import { achter, blokken, plankje } from './tagachter.js?v=1.0.1';
 const TAU = Math.PI * 2, rr = (c, x, y, b, h, r) => { c.beginPath(); c.roundRect(x, y, b, h, r); }, vorm = (c, f, s = D, l = 3) => { if (f) { c.fillStyle = f; c.fill(); } if (s) { c.strokeStyle = s; c.lineWidth = l; c.stroke(); } };
 const toeval = (n) => { let a = n * 9301 + 49297; return () => ((a = (a * 9301 + 49297) % 233280) / 233280); };
 export const RAND = { speeltuin: ['#5fc9ee', '#b27f50'], daken: ['#4b3f96', '#634a8e'], kasteel: ['#4d577f', '#7f8aaa'], ruimte: ['#0f1238', '#12133d'], strand: ['#4fc0ee', '#e6c07e'], fabriek: ['#53647e', '#697a93'] };   // wat er naast en onder de baan te zien is
