@@ -3,7 +3,7 @@
    opent het venster om een account te maken. Dat gebeurt op twee plekken: bij de knop zelf (GATE), en voor de zekerheid bij elke vraag aan de server die niet over lezen gaat.
      ?video   ?zoek   ?u=<profiel>   ?k=<onderwerp>   ?p=<post>   waar je bent, zodat de terugknop werkt en je een pagina kunt delen */
 import { _t, _x } from './i18n.js?v=1.0.108';
-import { createFeed } from './feed.js?v=1.0.64';
+import { createFeed } from './feed.js?v=1.0.65';
 import { geluidKnop } from './feedvid.js?v=1.0.55';
 import { ZOEK_IC } from './feedzoek.js?v=1.0.42';
 import { zsrect } from './zoom.js?v=1.2.21';
