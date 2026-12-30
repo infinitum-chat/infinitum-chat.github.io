@@ -1,4 +1,4 @@
-import { _t } from './i18n.js?v=1.0.106';
+import { _t } from './i18n.js?v=1.0.107';
 /* =====================  Spraakkanalen (v0.20)  =====================
    Meerdere mensen praten tegelijk in een spraakkanaal van een server. Het geluid gaat rechtstreeks tussen de toestellen
    (WebRTC, "mesh": iedereen heeft een verbinding met iedereen; daarom maximaal 8 deelnemers). Er wordt niets opgenomen of opgeslagen.
@@ -19,21 +19,21 @@ import { _t } from './i18n.js?v=1.0.106';
 import { db } from './firebase.js?v=1.0.19';
 import { ZM, zp, zvw, zvh, zrect, zsrect } from './zoom.js?v=1.2.21';   // v1.2.3: GUI-schaal
 import { BACKEND } from './db.js?v=1.0.33';
-import { createPip } from './pip.js?v=2.4.94';
-import { dockSet } from './dock.js?v=2.0.102';
-import { askShareMode, profile, tuneSender, retuneLive, describeSource, captureScreen, readActiveMode, applyModeBadge, noAudioNote, setMode, MODE_TEXT, MODE_SUB } from './share-quality.js?v=2.4.92';
-import { deelInfo, magVanzelf, vraagBalk, balkWeg } from './herlaad.js?v=1.0.4';
+import { createPip } from './pip.js?v=2.4.95';
+import { dockSet } from './dock.js?v=2.0.103';
+import { askShareMode, profile, tuneSender, retuneLive, describeSource, captureScreen, readActiveMode, applyModeBadge, noAudioNote, setMode, MODE_TEXT, MODE_SUB } from './share-quality.js?v=2.4.93';
+import { deelInfo, magVanzelf, vraagBalk, balkWeg } from './herlaad.js?v=1.0.5';
 import { fsElement, isFs as isFsEl, toggleFs, exitAnyFs, herstelFs } from './fs.js?v=2.4.2';
-import { attachVolume, volumeSlider, useOutput } from './volume.js?v=1.3.96';
-import { guardShare } from './echo-guard.js?v=1.3.96';
-import { openMic, micHelp, listMics, loadFx, saveFx } from './audio-fx.js?v=1.3.96';
+import { attachVolume, volumeSlider, useOutput } from './volume.js?v=1.3.97';
+import { guardShare } from './echo-guard.js?v=1.3.97';
+import { openMic, micHelp, listMics, loadFx, saveFx } from './audio-fx.js?v=1.3.97';
 import { withArrow, closeArrowMenu } from './arrow-menu.js?v=2.4.3';   // v2.4.0: pijltjes naast microfoon, camera en stream
-import { djSupport, rekordboxOpen, djAppName, askDjStart, captureDjWindow, openDjSource, stereoSdp, tuneDjSender } from './dj.js?v=2.0.95';
+import { djSupport, rekordboxOpen, djAppName, askDjStart, captureDjWindow, openDjSource, stereoSdp, tuneDjSender } from './dj.js?v=2.0.96';
 import {
   collection, doc, setDoc, updateDoc, deleteDoc, getDocs, onSnapshot, query, where, serverTimestamp
 } from './db.js?v=1.0.33';
 import { sfx } from './sfx.js?v=2.4.4';   // v2.2.1
-import { CAM_IC, canCam, openCam, tuneCam, camVideo, showCam, camFsBtn, cornerBox, fillCorner, camMenuRows } from './camera.js?v=2.4.95';   // v2.3.1: camera (v2.3.2: groot, volledig scherm, hoekje)
+import { CAM_IC, canCam, openCam, tuneCam, camVideo, showCam, camFsBtn, cornerBox, fillCorner, camMenuRows } from './camera.js?v=2.4.96';   // v2.3.1: camera (v2.3.2: groot, volledig scherm, hoekje)
 
 const STALE_MS = 100000;       // geen hartslag zo lang = weg
 const BEAT_MS = 25000;         // hartslag (pb154: was 40 s; de server haalt je pas na 110 s zonder hartslag weg)
@@ -872,8 +872,8 @@ export function createVoice(X) {
     pushState(c); paintCard(); emit();
   }
   /* ---------- herladen in een spraakkanaal (zie herlaad.js) ---------- */
-  function bewaar() {
-    const c = state.cur; if (!c || c.listen || c.closing || c.status !== 'connected' && !c.terug) return null;
+  function bewaar(ook) {   // ook: ook als je er nog in aan het gaan bent (juist dan kan een pc uitvallen)
+    const c = state.cur; if (!c || c.listen || c.closing || c.status !== 'connected' && !c.terug && !ook) return null;
     const w = c.terug || {}, venster = pip.plek() || w.pip || null, fe = fsElement(), camFs_ = !!(c.camFsBox && isFsEl(c.camFsBox));
     return { soort: 'spraak', sid: c.sid, cid: c.cid, naam: c.name, server: c.sname, limiet: c.limit, muted: !!c.muted, deaf: !!c.deaf, wasMuted: !!c.wasMuted, cam: !!(c.cam || w.cam), deel: (c.sharing && deelInfo(c.screen, c.shareMode)) || w.deel || null,
       pip: venster, pipFs: !!(c.pipFs || (venster && w.pipFs)), fs: !!((fe && fe === state.fs?.root) || (w.fs && !w.camFs)), camFs: camFs_ ? c.camFsUid : w.camFs || null, fsCamUid: c.fsCamUid || null, fsSwap: !!c.fsSwap,
@@ -1216,7 +1216,7 @@ export function createVoice(X) {
       if (!plek) c.pipFs = false;
       fillPop(); paintCard(); if (state.room?.el.isConnected) state.room.paint();
     } catch (e) {
-      if (plek) { c.pipFs = false; vraagBalk(h, _t('Je gesprek stond in een los venster.'), _t('Venster openen'), () => { if (state.cur === c) openPip(); }); return; }
+      if (plek) { const vol = c.pipFs; c.pipFs = false; vraagBalk(h, _t('Je gesprek stond in een los venster.'), _t('Venster openen'), () => { if (state.cur === c && !pip.active()) { c.pipFs = vol; openPip({ ...plek, nieuw: true }); } }); return; }
       if (e && e.name === 'Blocked') X.toast(window.infinitumDesktop ? _t('Een los venster kan pas met de nieuwste desktopapp. Werk de app bij en probeer het opnieuw.') : _t('Het venster werd tegengehouden. Sta pop-upvensters toe voor Infinitum en probeer het opnieuw.'));
       else if (e && e.name !== 'NotAllowedError' && e.name !== 'AbortError') X.toast(_t('Los venster openen is niet gelukt.'));
     }

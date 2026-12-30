@@ -2,9 +2,11 @@
    Herlaad je de pagina terwijl je belt of in een spraakkanaal zit, dan kom je er vanzelf weer in: zelfde pagina, microfoon en geluid zoals ze
    stonden, camera, scherm delen, het losse venster op dezelfde plek en volledig scherm.
    Wat er liep staat heel even in sessionStorage (alleen dit tabblad); na het lezen is het weg. Het telt alleen bij echt herladen, binnen 2 minuten.
+   Viel de pc zelf uit (bluescreen, stroom weg, app gecrasht), dan staat er bij het openen een knop om weer mee te doen. Daarvoor staat het gesprek ook
+   in IndexedDB, met 'strict': dan staat het echt op de schijf en niet alleen in het geheugen van Windows. Sloot je de app gewoon, dan komt er geen knop.
    Een browser laat een pagina nooit uit zichzelf je scherm delen: daar komt een knop. In de desktopapp (1.1.37) gaat dat vanzelf. */
-import { _t } from './i18n.js?v=1.0.106';
-const KEY = 'infinitum-gesprek', MAX = 2 * 60000;
+import { _t } from './i18n.js?v=1.0.107';
+const KEY = 'infinitum-gesprek', MAX = 2 * 60000, NETJES = 'infinitum-gesprek-netjes', KORT = 20 * 60000;
 export const NAAM = 'infinitum-win';
 
 const herladen = () => { try { return performance.getEntriesByType('navigation')[0]?.type === 'reload'; } catch { return false; } };
@@ -29,20 +31,27 @@ export async function magVanzelf(deel) {
   try { return !!(deel?.bron && await window.infinitumDesktop?.shareAgain?.(deel.bron)); } catch { return false; }
 }
 
+/* het gesprek op de schijf (voor als de pc uitvalt) */
+let kluisP = null;
+const kluis = () => (kluisP ||= new Promise((ja, nee) => { const r = indexedDB.open(KEY, 1); r.onupgradeneeded = () => r.result.createObjectStore('g'); r.onsuccess = () => ja(r.result); r.onerror = () => nee(r.error); }));
+const kluisZet = async (v) => { try { const o = (await kluis()).transaction('g', 'readwrite', { durability: 'strict' }).objectStore('g'); if (v) o.put(v, 'laatst'); else o.delete('laatst'); } catch { /* geen opslag */ } };
+const kluisLees = async () => { try { const r = (await kluis()).transaction('g').objectStore('g').get('laatst'); return await new Promise((ja) => { r.onsuccess = () => ja(r.result || null); r.onerror = () => ja(null); }); } catch { return null; } };
+
 let balk = null;
 export function balkWeg() { balk?.remove(); balk = null; }
 /** één rustige balk met één knop: voor wat de browser alleen na een klik toestaat */
-export function vraagBalk(h, tekst, knop, doe) {
+export function vraagBalk(h, tekst, knop, doe, { ms = 90000, weg } = {}) {   // weg: met het kruisje gesloten, of er kwam geen antwoord
   balkWeg();
   const b = balk = h('div', { class: 'hl-balk panel', role: 'status' }, h('span', { text: tekst }),
     h('button', { class: 'glow sm', type: 'button', text: knop, onclick: () => { if (balk === b) balkWeg(); doe(); } }),
-    h('button', { class: 'ghost sm hl-x', type: 'button', text: '×', title: _t('Sluiten'), 'aria-label': _t('Sluiten'), onclick: () => { if (balk === b) balkWeg(); } }));
+    h('button', { class: 'ghost sm hl-x', type: 'button', text: '×', title: _t('Sluiten'), 'aria-label': _t('Sluiten'), onclick: () => { if (balk === b) balkWeg(); weg?.(); } }));
   document.body.append(b);
-  setTimeout(() => { if (balk === b) balkWeg(); }, 90000);
+  setTimeout(() => { if (balk === b) { balkWeg(); weg?.(); } }, ms);
+  return b;
 }
 
 export function createHerlaad(X) {
-  /* X: { S, CALLS, VOICE, plek, naar, spraak } */
+  /* X: { h, S, CALLS, VOICE, plek, naar, spraak } */
   const bewaar = () => {
     try {
       const uid = X.S.me?.uid, g = uid && (X.CALLS.bewaar() || X.VOICE.bewaar());
@@ -50,25 +59,62 @@ export function createHerlaad(X) {
       else if (W && uid === W.uid) sessionStorage.setItem(KEY, JSON.stringify({ ...W, at: Date.now() }));   // herladen terwijl we nog aan het terugkomen waren
       else sessionStorage.removeItem(KEY);
     } catch { /* geen opslag */ }
+    try { localStorage.setItem(NETJES, String(Date.now())); } catch { /* geen opslag */ }   // gewoon weggegaan: dus niet uitgevallen
   };
+  // zolang je in een gesprek zit: elke seconde kijken of er iets veranderde, en dat opschrijven
+  let heb = false, vorig = '', op = 0, los = null, vraag = null;
+  const slot = () => { if (los || !navigator.locks) return; los = () => {}; navigator.locks.request(KEY, () => new Promise((r) => { if (heb) los = r; else r(); })).catch(() => {}); };   // een ander tabblad weet zo dat dit gesprek nog loopt
+  const opschrijven = () => {
+    const uid = X.S.me?.uid; let g = null; try { g = uid && (X.CALLS.bewaar() || X.VOICE.bewaar(true)); } catch { return; }
+    if (g) {
+      if (vraag) { if (balk === vraag) balkWeg(); vraag = null; }
+      const v = { ...g, uid, plek: X.plek() }, k = JSON.stringify(v); heb = true; slot();
+      if (k !== vorig || Date.now() - op > 15000) { vorig = k; op = Date.now(); kluisZet({ ...v, at: op }); }
+    } else if (heb) { heb = false; vorig = ''; kluisZet(null); los?.(); los = null; }
+  };
+  setInterval(opschrijven, 1000);
   addEventListener('pagehide', bewaar, true);
   addEventListener('pageshow', (e) => { if (e.persisted) try { sessionStorage.removeItem(KEY); } catch { /* geen opslag */ } });
   const sluitVenster = () => { try { const v = window.open('', NAAM); if (v && v !== window) v.close(); } catch { /* geen venster */ } };
+  const vrij = () => !X.CALLS.inCall() && !X.VOICE.active();
+  // was de pc uitgevallen tijdens een gesprek? Dan vragen of je weer mee wilt doen
+  async function uitval() {
+    const w = await kluisLees(), uid = X.S.me?.uid; if (!w || !uid) return;
+    if (navigator.locks && await navigator.locks.request(KEY, { ifAvailable: true }, (l) => !l)) return;   // dat gesprek loopt nog in een ander tabblad
+    let netjes = 0; try { netjes = +localStorage.getItem(NETJES) || 0; } catch { /* geen opslag */ }
+    if (w.uid !== uid || w.at <= netjes || Date.now() - w.at > KORT) return kluisZet(null);
+    // net na het opstarten is er soms nog geen verbinding: dan nog even blijven kijken
+    let kan = null; for (const t0 = Date.now(); kan === null && Date.now() - t0 < 120000;) {
+      if (X.S.me?.uid !== uid || !vrij()) return;
+      try { kan = w.soort === 'bel' ? await X.CALLS.kanTerug(w) : X.spraak(w) ? true : null; } catch { /* nog geen verbinding */ }
+      if (kan === null) await new Promise((r) => setTimeout(r, 1000));
+    }
+    if (X.S.me?.uid !== uid || !vrij()) return;
+    if (!kan) return kluisZet(null);
+    vraag = vraagBalk(X.h, w.soort === 'bel' ? _t('Je was in gesprek met {0}.', w.naam) : _t('Je zat in {0} in {1}.', w.naam, w.server || X.spraak(w)?.sname || ''), _t('Weer meedoen'), () => {
+      vraag = null; if (X.S.me?.uid !== uid || !vrij()) return;
+      if (w.pip) w.pip.nieuw = true;   // het losse venster is er niet meer: een nieuw op dezelfde plek
+      W = w; terug(w);
+    }, { ms: 300000, weg: () => { vraag = null; kluisZet(null); } });
+  }
   return {
     /** aanroepen zodra je ingelogd bent en de luisteraars lopen */
     async begin() {
-      const w = W; if (!w) return;
+      const w = W; if (!w) return uitval();
       if (X.S.me?.uid !== w.uid) { W = null; if (w.pip) sluitVenster(); return; }
-      const t0 = Date.now(), wacht = async (f, ms) => { while (!f()) { if (Date.now() - t0 > ms || X.S.me?.uid !== w.uid) return false; await new Promise((r) => setTimeout(r, 120)); } return true; };
-      let ok = false;
-      try {
-        await wacht(() => X.naar(w.plek), 9000);
-        if (X.S.me?.uid === w.uid) ok = w.soort === 'bel' ? await X.CALLS.herstel(w, () => { W = null; }) : (await wacht(() => X.spraak(w), 12000)) && await X.VOICE.herstel(w, X.spraak(w), () => { W = null; });
-      } catch (e) { console.warn('[Infinitum] terugkomen na herladen:', e); }
-      W = null;
-      if (w.fs || w.camFs) setTimeout(() => { if (!document.documentElement.classList.contains('has-pfs') && !document.fullscreenElement) window.infinitumDesktop?.setFullscreen?.(false); }, 12000);   // het beeld kwam niet terug: het venster ook niet op volledig scherm laten staan
-      if (!ok && w.pip && !X.CALLS.inCall() && !X.VOICE.active()) sluitVenster();
+      return terug(w);
     },
     bezig: () => !!W
   };
+  async function terug(w) {
+    const t0 = Date.now(), wacht = async (f, ms) => { while (!f()) { if (Date.now() - t0 > ms || X.S.me?.uid !== w.uid) return false; await new Promise((r) => setTimeout(r, 120)); } return true; };
+    let ok = false;
+    try {
+      await wacht(() => X.naar(w.plek), 9000);
+      if (X.S.me?.uid === w.uid) ok = w.soort === 'bel' ? await X.CALLS.herstel(w, () => { W = null; }) : (await wacht(() => X.spraak(w), 12000)) && await X.VOICE.herstel(w, X.spraak(w), () => { W = null; });
+    } catch (e) { console.warn('[Infinitum] terugkomen na herladen:', e); }
+    W = null;
+    if (w.fs || w.camFs) setTimeout(() => { if (!document.documentElement.classList.contains('has-pfs') && !document.fullscreenElement) window.infinitumDesktop?.setFullscreen?.(false); }, 12000);   // het beeld kwam niet terug: het venster ook niet op volledig scherm laten staan
+    if (!ok && w.pip && !w.pip.nieuw && vrij()) sluitVenster();
+  }
 }
