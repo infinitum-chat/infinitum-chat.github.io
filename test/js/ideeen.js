@@ -1,4 +1,4 @@
-import { _t, _ta, _x } from './i18n.js?v=1.0.113';
+import { _t, _ta, _x } from './i18n.js?v=1.0.114';
 /* =====================  Sparks -> Ideeën (pb374)  =====================
    Iedereen stuurt ideeën in voor quests, shop-items, seasons, giveaways en badges. Een kaartje loopt vol met de stemmen, in de kleur die de maker koos.
    Bovenaan brandt een lamp: hoe meer stemmen deze week, hoe feller. Een tik erop laat een willekeurig idee zien.

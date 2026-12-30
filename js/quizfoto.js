@@ -1,7 +1,7 @@
 /* Quiz: een foto zoeken op internet. fotoZoek({ begin, kies }) opent het venster; kies({ d, w }) krijgt de foto (verkleind, als data-adres) en het zoekwoord.
    Zonder sleutel en rechtstreeks vanuit de browser: Wikipedia (kent Nederlandse woorden: één duidelijke foto per onderwerp, en de Engelse naam) en daarna Wikimedia Commons (veel foto's, zoekt het best op die Engelse naam).
    Openverse kan niet: dat staat zonder sleutel maar 10 zoekopdrachten per dag toe. Alleen vrije foto's; vraagt de licentie om een naam, dan komt die klein onderin de foto. NIET houdt 18+ tegen (woord, titel en categorieën). */
-import { _t, lang } from './i18n.js?v=1.0.113';
+import { _t, lang } from './i18n.js?v=1.0.114';
 import { h, IC, toast, venster } from './quizui.js?v=1.0.33';
 import { klein } from './quiznet.js?v=1.0.33';
 const haal = async (u) => { const r = await fetch(u, { signal: AbortSignal.timeout?.(12000), referrerPolicy: 'no-referrer', credentials: 'omit' }); if (!r.ok) throw Object.assign(new Error('http ' + r.status), { status: r.status }); return r.json(); };

@@ -1,4 +1,4 @@
-import { _t, _ta } from './i18n.js?v=1.0.113';
+import { _t, _ta } from './i18n.js?v=1.0.114';
 import { kanMacGeluid, wilMacGeluid, zetMacGeluid } from './macgeluid.js?v=1.0.15';
 /* =====================  Kwaliteit bij scherm delen (v0.32)  =====================
    Voor je deelt kies je: "Scherp" (minder beelden per seconde, tekst blijft goed leesbaar; dat was het tot nu toe) of

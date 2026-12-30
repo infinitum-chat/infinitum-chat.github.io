@@ -1,5 +1,5 @@
 /* Quiz: poppetjes, je profiel en stijlen. De server bewaart van een poppetje alleen een code. Alles is zelf getekend; het tekenen zelf en het kiezen gebeurt in js/tagpop.js. */
-import { _t } from './i18n.js?v=1.0.113';
+import { _t } from './i18n.js?v=1.0.114';
 import { h, ls, nr, toast, venster } from './quizui.js?v=1.0.33';
 import { IK, api } from './quiznet.js?v=1.0.33';
 import { D, KL, SOORT, VRIJ, teken, popKies } from './tagpop.js?v=1.0.17';

@@ -1,4 +1,4 @@
-import { _t, _ta } from './i18n.js?v=1.0.113';
+import { _t, _ta } from './i18n.js?v=1.0.114';
 import { dockSet } from './dock.js?v=2.0.109';
 import { zeker as vraagZeker } from './zeker.js?v=1.0.42';
 import { zp, zvw, zvh, zrect } from './zoom.js?v=1.2.21';

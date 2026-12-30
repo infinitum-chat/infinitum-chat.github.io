@@ -1,6 +1,6 @@
 /* Quiz: het spel zelf, voor de host en voor de spelers. speel({ game, hk, pid, k, el, klaar, nogEens, bewaar, overnemen, proef }). proef: een voorbeeld voor de maker, in je eentje (server pb410)
    De server bepaalt alles (lib/quiz377.js); wij tekenen de stand en sturen antwoorden. Een nieuw scherm komt er alleen als er echt iets anders is. */
-import { _t } from './i18n.js?v=1.0.113';
+import { _t } from './i18n.js?v=1.0.114';
 import { h, IC, toast, menu, venster, vraag as zeker, sorteer, stil, ls, nr, klok, kalm, telOp, confetti } from './quizui.js?v=1.0.33';
 import { api, nu, volg, fotoEl, fotoVan, brug, IK } from './quiznet.js?v=1.0.33';
 import { klank, wachtMuziek, muziekUit } from './quizklank.js?v=1.0.32';

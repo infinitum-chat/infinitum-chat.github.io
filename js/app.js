@@ -1,4 +1,4 @@
-import { _t, _ta, _df, _x, _nl, userText, lang } from './i18n.js?v=1.0.113';
+import { _t, _ta, _df, _x, _nl, userText, lang } from './i18n.js?v=1.0.114';
 import { app as fbApp, auth, db, googleProvider, VAPID_KEY, PUSH_URL, CLOUDINARY_CLOUD, CLOUDINARY_PRESET, getMessaging, getToken, deleteToken, pushSupported } from './firebase.js?v=1.0.19';
 import { BACKEND, PB_ADDR as PB_BASE, pbLogin, pbLogout, pbDeleteAccount, pbCall, pbBeacon, pbUpload } from './db.js?v=1.0.33';
 import {
@@ -8285,6 +8285,7 @@ function pfNodes(uid, d, o = {}) {
     o.game ? GAMES.nowBlock(uid, true) : o.demo ? null : GAMES.nowBlock(uid),   // pb306 (pb312: o.game = met een voorbeeldgame)
     LFM.profileBlock(uid, d, o.live),   // pb279: in het echte profielvenster live (niet in de editor-scène)
     badges.length ? h('div', { class: 'pf-sec pf-badges' }, h('h4', { text: _t('Badges') }), h('div', { class: 'chips' }, badges)) : null,
+    o.demo || o.game || o.live === false ? null : SPEL.profiel(uid),   // pb412
     links.length ? h('div', { class: 'pf-sec pf-links' }, h('h4', { text: _t('Links') }), h('div', { class: 'chips' }, links)) : null,
     h('div', { class: 'dlg-actions' },
       friendBtn ? (friendBtn.classList.add('pf-friend'), friendBtn) : null,   // pb166: klassen voor de onderdelen (Sparks-editor: los te slepen)
@@ -10962,7 +10963,7 @@ const QST_TYPES = {
   messages_sent: _ta({ label: 'Berichten', unit: 'berichten' }, 'label', 'unit'), streakrs_sent: _ta({ label: 'Streakrs', unit: 'Streakrs' }, 'label', 'unit'), reactions: _ta({ label: 'Reacties', unit: 'reacties' }, 'label', 'unit'),
   // pb306: games (desktop-app); de server telt in minuten
   game_time: _ta({ label: 'Gamen', unit: 'spelen', mins: true }, 'unit', 'label'), games_played: _ta({ label: 'Games', unit: 'verschillende games' }, 'unit', 'label'), game_together: _ta({ label: 'Samen gamen', unit: 'samen met een vriend', mins: true }, 'unit', 'label'), game_play: _ta({ label: 'Bepaalde game', unit: 'spelen', param: 'Game', mins: true }, 'unit', 'label', 'param'),
-  tag_rounds: _ta({ label: 'Tag: rondes', unit: 'rondes Tag' }, 'unit', 'label'), tag_wins: _ta({ label: 'Tag: winnen', unit: 'gewonnen rondes Tag' }, 'unit', 'label'), tag_tags: _ta({ label: 'Tag: tikken', unit: 'keer iemand getikt in Tag' }, 'unit', 'label'), quiz_played: _ta({ label: 'Quiz: spelen', unit: 'quizzen' }, 'unit', 'label'), quiz_wins: _ta({ label: 'Quiz: winnen', unit: 'gewonnen quizzen' }, 'unit', 'label'), quiz_right: _ta({ label: 'Quiz: goede antwoorden', unit: 'vragen goed in een quiz' }, 'unit', 'label'),   // pb394
+  tag_rounds: _ta({ label: 'Tag: rondes', unit: 'rondes Tag' }, 'unit', 'label'), tag_wins: _ta({ label: 'Tag: winnen', unit: 'gewonnen rondes Tag' }, 'unit', 'label'), tag_tags: _ta({ label: 'Tag: tikken', unit: 'keer iemand getikt in Tag' }, 'unit', 'label'), mm_flights: _ta({ label: 'Mayday: landen', unit: 'landingen in Mayday Madness' }, 'unit', 'label'), mm_perfect: _ta({ label: 'Mayday: vijf sterren', unit: 'landingen met vijf sterren in Mayday Madness' }, 'unit', 'label'), mm_fixed: _ta({ label: 'Mayday: problemen oplossen', unit: 'opgeloste problemen in Mayday Madness' }, 'unit', 'label'), quiz_played: _ta({ label: 'Quiz: spelen', unit: 'quizzen' }, 'unit', 'label'), quiz_wins: _ta({ label: 'Quiz: winnen', unit: 'gewonnen quizzen' }, 'unit', 'label'), quiz_right: _ta({ label: 'Quiz: goede antwoorden', unit: 'vragen goed in een quiz' }, 'unit', 'label'),   // pb394
   feed_posts: _ta({ label: 'Feed: posts', unit: 'posts op de Feed' }, 'unit', 'label'), feed_together: _ta({ label: 'Feed: samen', unit: 'posts samen gemaakt' }, 'unit', 'label'),   // pb370
   reaction_emoji: _ta({ label: 'Emoji-reactie', unit: 'reacties met', param: 'Emoji' }, 'unit', 'label', 'param'), msg_char: _ta({ label: 'Berichten met teken', unit: 'berichten met', param: 'Teken' }, 'unit', 'label', 'param')
 };
@@ -13641,7 +13642,7 @@ const BEHEER_A = () => ({
     STK, IDEE,
   vulIn, get adminView() { return adminView; }, set adminView(v) { adminView = v; }, get bioAvail() { return bioAvail; }, set bioAvail(v) { bioAvail = v; }
 });
-function renderAdmin() { const m = LUI_M.get('beheer.js?v=1.0.6'); if (m) return m.renderAdmin(); $('#main').replaceChildren(h('div', { class: 'pane adminpg' }, h('p', { class: 'hint', text: _t('Laden…') }))); lui('beheer.js?v=1.0.6', () => import('./beheer.js?v=1.0.6'), BEHEER_A).then((x) => { if (x && S.tab === 'admin') renderAdmin(); }); }
+function renderAdmin() { const m = LUI_M.get('beheer.js?v=1.0.7'); if (m) return m.renderAdmin(); $('#main').replaceChildren(h('div', { class: 'pane adminpg' }, h('p', { class: 'hint', text: _t('Laden…') }))); lui('beheer.js?v=1.0.7', () => import('./beheer.js?v=1.0.7'), BEHEER_A).then((x) => { if (x && S.tab === 'admin') renderAdmin(); }); }
 
 $('#adminBtn').addEventListener('click', () => togglePage('admin'));
 $('#inboxBtn').innerHTML = _t('{0}<span class="bell-t">Meldingen</span><span class="unread" id="inboxBadge" hidden></span>', I.bell);

@@ -1,4 +1,4 @@
-import { _t } from './i18n.js?v=1.0.113';
+import { _t } from './i18n.js?v=1.0.114';
 import { zsrect } from './zoom.js?v=1.2.21';
 import { metMacGeluid } from './macgeluid.js?v=1.0.15';
 /* Video's voor de Feed (pb366): opnemen, inkorten met een omslag, en kleiner maken. Alles gebeurt in de browser; de server krijgt een kant-en-klare mp4.

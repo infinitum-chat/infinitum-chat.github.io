@@ -1,6 +1,6 @@
 /* Quiz: maken en aanpassen. maker({ q, acc, el, terug, bewaar, start, samen, S }) tekent zich in el en bewaart vanzelf (S: samen maken, zie js/quizsamen.js):
    met een account op de server, anders in deze browser. De vorm van een quiz staat bovenaan lib/quizregels377.js op de server. */
-import { _t } from './i18n.js?v=1.0.113';
+import { _t } from './i18n.js?v=1.0.114';
 import { h, IC, toast, menu, venster, vraag as zeker, seg, schuif, kies, veld, sorteer, id as nieuwId, klok } from './quizui.js?v=1.0.33';
 import { kort } from './quizsamen.js?v=1.0.31';
 import { fotoEl, klein, bewaarFoto, IK } from './quiznet.js?v=1.0.33';

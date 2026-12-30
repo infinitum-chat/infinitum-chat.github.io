@@ -1,5 +1,5 @@
 import { flits } from './flits.js?v=1.0.0';
-import { _t, _df } from './i18n.js?v=1.0.113';
+import { _t, _df } from './i18n.js?v=1.0.114';
 import { opnemen, isVideo, kanOpnemen, schermOpnemen, kanScherm } from './video.js?v=1.0.51';
 /* =====================  Streakr (v0.16)  =====================
    Streaks zoals op Snapchat: stuur elke dag allebei minstens één streakr (een foto die je maar 1x kunt bekijken)

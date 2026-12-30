@@ -1,4 +1,4 @@
-import { _t } from './i18n.js?v=1.0.113';
+import { _t } from './i18n.js?v=1.0.114';
 import { zeker } from './zeker.js?v=1.0.42';
 /* =====================  Sparks -> Maken: samen ontwerpen (v2.2.307 pb352)  =====================
    Een ontwerp delen met vrienden en er tegelijk aan werken. De server (lib/samen352.js) bewaart het ontwerp in losse stukjes met een sleutel:

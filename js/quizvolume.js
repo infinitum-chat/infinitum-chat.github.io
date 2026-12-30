@@ -1,7 +1,7 @@
 /* Quiz: hoe hard staat wat? Eén schuif per soort geluid, met een test erbij. De standen gelden voor dit apparaat (volume in js/quizui.js).
    volumeV({ achter, muz, yt, dicht }): achter = het muziekje in de wachtkamer hoort erbij, muz = er zijn muziekvragen, yt = ook van YouTube. Geeft { bezet(ja) }: tijdens een vraag kun je de muziek niet testen.
    De test laat nooit een nummer uit de quiz horen, want de spelers zitten er misschien al bij. */
-import { _t } from './i18n.js?v=1.0.113';
+import { _t } from './i18n.js?v=1.0.114';
 import { h, venster, toast, volume, zetVolume, ls, stil } from './quizui.js?v=1.0.33';
 import { klank, wachtMuziek, muziekUit } from './quizklank.js?v=1.0.32';
 import { speler, zoek, ontgrendel, vasteStand } from './quizgeluid.js?v=1.0.33';
