@@ -2,10 +2,10 @@
 import { _t } from './i18n.js?v=1.0.101';
 import { h, IC, toast, venster, vraag, menu, seg, schuif, kies, veld, ls } from './quizui.js?v=1.0.22';
 import { api, begin, brug, IK, Lijn, push } from './tagnet.js?v=1.0.6';
-import { Potje, demo, geluidRij, krachten, WNAAM, WUITLEG, BNAAM } from './tagspeel.js?v=1.0.7';
+import { Potje, demo, geluidRij, krachten, WNAAM, WUITLEG, BNAAM } from './tagspeel.js?v=1.0.8';
 import { netjes, STD, STDK, KRACHT, MAX } from './tagspel.js?v=1.0.2';
 import { baan, BANEN } from './tagbaan.js?v=1.0.2';
-import { mini } from './tagteken.js?v=1.0.6';
+import { mini } from './tagteken.js?v=1.0.7';
 import { pop, popKies, gratis, heeft, SOORT, VRIJ, lees } from './tagpop.js?v=1.0.6';
 import { klank, muziek } from './tagklank.js?v=1.0.6';
 const wortel = document.getElementById('tag'), POP = 'infinitum-tag-pop', NM = 'infinitum-tag-naam', OPT = 'infinitum-tag-opties'; let lijn = null, l = null, potje = null, stopDemo = null, chatL = [], scherm = '', start_ = false, lobbyEl = null, binnen = 0;
