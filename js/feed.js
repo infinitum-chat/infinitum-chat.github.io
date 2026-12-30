@@ -27,7 +27,7 @@ import { createLeeg } from './feedleeg.js?v=1.0.13';
    - Reacties: op de computer een paneel rechts (de post of video schuift naar links), op de telefoon een blad dat van onderen komt (praatLos). */
 const P = (d, f) => `<svg viewBox="0 0 24 24" fill="${f || 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const HART = '<path d="M12 20s-7.500-4.600-7.500-10.200A4.300 4.300 0 0 1 12 7.200a4.300 4.300 0 0 1 7.500 2.600C19.500 15.400 12 20 12 20z"/>';
-export const FEED_IC = P('<rect x="4" y="3.500" width="16" height="12" rx="3"/><path d="M4 12.500l4-3.500 3.500 3 3-2.500 5.500 4.500M7 20.500h10"/>');
+export const FEED_IC = P('<rect x="4" y="3.500" width="16" height="17" rx="3.500"/><path d="M10.500 9.200v5.600l4.600-2.800z"/>');
 const IC = {
   jou: P('<path d="M12 3.500l2.300 5.400 5.700.6-4.300 3.900 1.200 5.800L12 16.300l-4.900 2.900 1.200-5.800L4 9.500l5.700-.6z"/>'), volg: P('<circle cx="9" cy="8.500" r="3.500"/><path d="M2.800 19.500a6.200 6.200 0 0 1 12.400 0M16 11.500l2 2 3.500-4"/>'), mij: P('<circle cx="12" cy="8.500" r="3.800"/><path d="M4.800 20a7.200 7.200 0 0 1 14.400 0"/>'),
   hart: P(HART), vol: P(HART, 'currentColor'), foto: P('<rect x="3.500" y="4.500" width="17" height="15" rx="3"/><circle cx="8.800" cy="9.800" r="1.600"/><path d="M4 17l4.800-4.300 3.400 3 3-2.700 5 4.300"/>'), lagen: P('<rect x="3.500" y="7.500" width="13" height="13" rx="2.500"/><path d="M8 4h10a2.500 2.500 0 0 1 2.500 2.500v10"/>'),
