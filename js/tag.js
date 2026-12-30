@@ -1,13 +1,13 @@
 /* Tag (/games/tag): de begin- en lobbypagina's. In de app staat dit in een vak op het tabblad Games, los geopend is het een eigen pagina. Het spel zelf: js/tagspeel.js. */
-import { _t } from './i18n.js?v=1.0.115';
-import { h, IC, toast, venster, vraag, menu, seg, schuif, kies, veld, ls } from './quizui.js?v=1.0.34';
-import { api, begin, brug, IK, Lijn, push } from './tagnet.js?v=1.0.18';
-import { Potje, demo, geluidRij, krachten, WNAAM, WUITLEG, BNAAM } from './tagspeel.js?v=1.0.20';
+import { _t } from './i18n.js?v=1.0.116';
+import { h, IC, toast, venster, vraag, menu, seg, schuif, kies, veld, ls } from './quizui.js?v=1.0.35';
+import { api, begin, brug, IK, Lijn, push } from './tagnet.js?v=1.0.19';
+import { Potje, demo, geluidRij, krachten, WNAAM, WUITLEG, BNAAM } from './tagspeel.js?v=1.0.21';
 import { netjes, STD, STDK, KRACHT, MAX } from './tagspel.js?v=1.0.3';
 import { baan, BANEN } from './tagbaan.js?v=1.0.3';
-import { mini } from './tagteken.js?v=1.0.19';
-import { pop, popKies, gratis, heeft, SOORT, VRIJ, lees } from './tagpop.js?v=1.0.18';
-import { klank, muziek } from './tagklank.js?v=1.0.18';
+import { mini } from './tagteken.js?v=1.0.20';
+import { pop, popKies, gratis, heeft, SOORT, VRIJ, lees } from './tagpop.js?v=1.0.19';
+import { klank, muziek } from './tagklank.js?v=1.0.19';
 const wortel = document.getElementById('tag'), POP = 'infinitum-tag-pop', NM = 'infinitum-tag-naam', OPT = 'infinitum-tag-opties'; let lijn = null, l = null, potje = null, stopDemo = null, chatL = [], scherm = '', start_ = false, lobbyEl = null, binnen = 0;
 const mijn = () => { const p = IK.pop || ls.get(POP, ''); if (p) return lees(p).map((v, i) => (heeft(IK.st, i, v) ? v : 0)).join('.'); const n = gratis(); ls.set(POP, n); return n; }, opties = () => netjes(l?.o || ls.get(OPT, STD));
 const S_ = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`, BEKER = S_('<path d="M7 4h10v5a5 5 0 01-10 0zM7 6H4c0 3 1 5 3.500 5M17 6h3c0 3-1 5-3.500 5M12 14v4M8.500 20h7"/>'), KROON = S_('<path d="M4 18L3 8l5 4 4-7 4 7 5-4-1 10z" fill="currentColor"/>'), STUUR = S_('<path d="M5 12h13M12 5.500l6.500 6.500-6.500 6.500"/>');
