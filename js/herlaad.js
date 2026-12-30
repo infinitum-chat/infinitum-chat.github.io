@@ -3,7 +3,7 @@
    stonden, camera, scherm delen, het losse venster op dezelfde plek en volledig scherm.
    Wat er liep staat heel even in sessionStorage (alleen dit tabblad); na het lezen is het weg. Het telt alleen bij echt herladen, binnen 2 minuten.
    Een browser laat een pagina nooit uit zichzelf je scherm delen: daar komt een knop. In de desktopapp (1.1.37) gaat dat vanzelf. */
-import { _t } from './i18n.js?v=1.0.105';
+import { _t } from './i18n.js?v=1.0.106';
 const KEY = 'infinitum-gesprek', MAX = 2 * 60000;
 export const NAAM = 'infinitum-win';
 
