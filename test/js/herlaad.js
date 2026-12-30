@@ -4,9 +4,11 @@
    Wat er liep staat heel even in sessionStorage (alleen dit tabblad); na het lezen is het weg. Het telt alleen bij echt herladen, binnen 2 minuten.
    Viel de pc zelf uit (bluescreen, stroom weg, app gecrasht), dan staat er bij het openen een knop om weer mee te doen. Daarvoor staat het gesprek ook
    in IndexedDB, met 'strict': dan staat het echt op de schijf en niet alleen in het geheugen van Windows. Sloot je de app gewoon, dan komt er geen knop.
+   Crashte alleen de pagina en startte de app die zelf opnieuw, dan ga je vanzelf terug, net als bij herladen: BEZIG staat in sessionStorage en overleeft
+   dat wel, maar een uitgevallen pc niet. Lukt dat een paar keer kort na elkaar niet, dan komt toch de knop (anders blijf je rondjes draaien).
    Een browser laat een pagina nooit uit zichzelf je scherm delen: daar komt een knop. In de desktopapp (1.1.37) gaat dat vanzelf. */
 import { _t } from './i18n.js?v=1.0.107';
-const KEY = 'infinitum-gesprek', MAX = 2 * 60000, NETJES = 'infinitum-gesprek-netjes', KORT = 20 * 60000;
+const KEY = 'infinitum-gesprek', MAX = 2 * 60000, NETJES = 'infinitum-gesprek-netjes', KORT = 20 * 60000, BEZIG = 'infinitum-gesprek-bezig', KEREN = 'infinitum-gesprek-keren';
 export const NAAM = 'infinitum-win';
 
 const herladen = () => { try { return performance.getEntriesByType('navigation')[0]?.type === 'reload'; } catch { return false; } };
@@ -16,6 +18,9 @@ const lees = () => {
   return w && w.uid && herladen() && Date.now() - w.at < MAX ? w : null;
 };
 let W = lees();
+let gecrasht = false; try { gecrasht = !!sessionStorage.getItem(BEZIG) && (!!window.infinitumDesktop || herladen()); sessionStorage.removeItem(BEZIG); } catch { /* geen opslag */ }
+// niet vaker dan twee keer in vijf minuten vanzelf terug
+const magWeer = () => { try { const nu = Date.now(), l = JSON.parse(sessionStorage.getItem(KEREN) || '[]').filter((t) => nu - t < 5 * 60000); if (l.length > 1) return false; sessionStorage.setItem(KEREN, JSON.stringify([...l, nu])); return true; } catch { return false; } };
 // het losse venster dat bleef staan: meteen laten weten dat we er weer zijn (het venster wacht anders maar even)
 const seintje = () => { try { const v = window.open('', NAAM); if (v && v !== window) { if (v.__infNog) v.__infNog(); else if (!v.document.body?.children.length) v.close(); } } catch { /* geen venster */ } };
 if (W?.pip) seintje();
@@ -59,18 +64,20 @@ export function createHerlaad(X) {
       else if (W && uid === W.uid) sessionStorage.setItem(KEY, JSON.stringify({ ...W, at: Date.now() }));   // herladen terwijl we nog aan het terugkomen waren
       else sessionStorage.removeItem(KEY);
     } catch { /* geen opslag */ }
+    try { sessionStorage.removeItem(BEZIG); } catch { /* geen opslag */ }
     try { localStorage.setItem(NETJES, String(Date.now())); } catch { /* geen opslag */ }   // gewoon weggegaan: dus niet uitgevallen
   };
   // zolang je in een gesprek zit: elke seconde kijken of er iets veranderde, en dat opschrijven
   let heb = false, vorig = '', op = 0, los = null, vraag = null;
   const slot = () => { if (los || !navigator.locks) return; los = () => {}; navigator.locks.request(KEY, () => new Promise((r) => { if (heb) los = r; else r(); })).catch(() => {}); };   // een ander tabblad weet zo dat dit gesprek nog loopt
+  const bezig = (aan) => { try { if (aan) sessionStorage.setItem(BEZIG, '1'); else sessionStorage.removeItem(BEZIG); } catch { /* geen opslag */ } };
   const opschrijven = () => {
     const uid = X.S.me?.uid; let g = null; try { g = uid && (X.CALLS.bewaar() || X.VOICE.bewaar(true)); } catch { return; }
     if (g) {
       if (vraag) { if (balk === vraag) balkWeg(); vraag = null; }
-      const v = { ...g, uid, plek: X.plek() }, k = JSON.stringify(v); heb = true; slot();
+      const v = { ...g, uid, plek: X.plek() }, k = JSON.stringify(v); if (!heb) bezig(true); heb = true; slot();
       if (k !== vorig || Date.now() - op > 15000) { vorig = k; op = Date.now(); kluisZet({ ...v, at: op }); }
-    } else if (heb) { heb = false; vorig = ''; kluisZet(null); los?.(); los = null; }
+    } else if (heb) { heb = false; bezig(false); vorig = ''; kluisZet(null); los?.(); los = null; }
   };
   setInterval(opschrijven, 1000);
   addEventListener('pagehide', bewaar, true);
@@ -91,10 +98,10 @@ export function createHerlaad(X) {
     }
     if (X.S.me?.uid !== uid || !vrij()) return;
     if (!kan) return kluisZet(null);
+    const ga = () => { if (w.pip) w.pip.nieuw = true; W = w; return terug(w); };   // het losse venster is er niet meer: een nieuw op dezelfde plek
+    if (gecrasht && Date.now() - w.at < MAX && magWeer()) return ga();
     vraag = vraagBalk(X.h, w.soort === 'bel' ? _t('Je was in gesprek met {0}.', w.naam) : _t('Je zat in {0} in {1}.', w.naam, w.server || X.spraak(w)?.sname || ''), _t('Weer meedoen'), () => {
-      vraag = null; if (X.S.me?.uid !== uid || !vrij()) return;
-      if (w.pip) w.pip.nieuw = true;   // het losse venster is er niet meer: een nieuw op dezelfde plek
-      W = w; terug(w);
+      vraag = null; if (X.S.me?.uid === uid && vrij()) ga();
     }, { ms: 300000, weg: () => { vraag = null; kluisZet(null); } });
   }
   return {

@@ -1,6 +1,22 @@
 /* Changelog van de homepage. Nieuwste bovenaan. Voeg een blok toe bovenaan de lijst om een nieuwe versie te tonen.
    tag: 'nieuw' | 'verbeterd' | 'fix'. Geef elke nieuwe regel ook `en` (Engels): die komt op /en/. Oudere versies zonder `en` blijven Nederlands. */
 export const CHANGELOG = [
+  { v: 'v4.0.0', title: 'Infinitum 4.0.0', items: [
+    { tag: 'nieuw', t: "Nieuw tabblad: de Feed. Plaats foto’s, video’s of alleen tekst, en volg de mensen die je leuk vindt.", en: "New tab: the Feed. Post photos, videos or just text, and follow the people you like." },
+    { tag: 'nieuw', t: "Bij Voor jou staan posts die bij je passen. Bij Volgend zie je alleen mensen die jij volgt.", en: "For you shows posts picked for you. Following shows only the people you follow." },
+    { tag: 'nieuw', t: "Korte video’s die je één voor één bekijkt, tot 60 seconden. Met Prime mag je video 90 seconden duren.", en: "Short videos you watch one by one, up to 60 seconds. With Prime, your video can be 90 seconds long." },
+    { tag: 'nieuw', t: "Hype een video, dan zien meer mensen hem twee dagen lang. Je krijgt 3 hypes per week, met Infinitum+ 4 en met Prime 5.", en: "Hype a video and more people will see it for two days. You get 3 hypes per week, 4 with Infinitum+ and 5 with Prime." },
+    { tag: 'nieuw', t: "Neem een openbaar profiel, een privéprofiel of allebei. Bij privé keur je elke volger eerst goed.", en: "Have a public profile, a private profile, or both. On your private profile, you approve every follower first." },
+    { tag: 'nieuw', t: "Zet een poll of een vraag bij je post, tag mensen, voeg een plek toe of gebruik een #onderwerp.", en: "Add a poll or a question to your post, tag people, add a place or use a #topic." },
+    { tag: 'nieuw', t: "Kies muziek bij je foto’s of video’s.", en: "Pick music for your photos or videos." },
+    { tag: 'nieuw', t: "Maak samen één post, met hooguit vijf mensen. Hij komt dan op al jullie profielen.", en: "Create one post together with up to five people. It appears on all of your profiles." },
+    { tag: 'nieuw', t: "Reageer, herplaats, bewaar een post of stuur hem door in een dm.", en: "Comment, repost, save a post or send it in a DM." },
+    { tag: 'nieuw', t: "Zoek op mensen, posts, #onderwerpen en plekken.", en: "Search for people, posts, #topics and places." },
+    { tag: 'nieuw', t: "Zie hoe vaak je posts bekeken zijn, en plan een post in voor later.", en: "See how often your posts were viewed, and schedule a post for later." },
+    { tag: 'nieuw', t: "Geef je server een eigen pagina op de Feed. Iedereen kan die volgen, ook zonder lid te zijn.", en: "Give your server its own page on the Feed. Anyone can follow it, even without being a member." },
+    { tag: 'nieuw', t: "Met Prime maak je een extra profiel, dat je ook met anderen kunt delen. Met Infinitum+ zet je een banner op je Feed-profiel.", en: "With Prime, you can create an extra profile and share it with others. With Infinitum+, you can add a banner to your Feed profile." },
+    { tag: 'nieuw', t: "Zie je iets wat niet hoort? Meld de post, dan kijkt een moderator ernaar. Posts van nieuwe accounts zijn de eerste dagen alleen voor vrienden.", en: "See something that shouldn’t be there? Report the post and a moderator will look at it. For the first few days, posts from new accounts are only visible to friends." },
+  ] },
   { v: 'v3.5.0', title: 'Infinitum 3.5.0', items: [
     { tag: 'nieuw', t: "Samen luisteren: luister mee met een vriend, of start een jam met één wachtrij waar iedereen nummers in zet. Je hoort het via je eigen Spotify Premium of via YouTube.", en: "Listen together: listen along with a friend, or start a jam with one queue that everyone adds songs to. You hear it through your own Spotify Premium or through YouTube." },
     { tag: 'nieuw', t: "Je status is nu een wolkje naast je profielfoto, in je vriendenlijst en boven aan je dm. Er passen 128 tekens in, ook emoji. Je kiest zelf wanneer hij vervalt: na 1, 8 of 24 uur, na 1 week of nooit.", en: "Your status is now a bubble next to your profile photo, in your friends list and at the top of your DM. It fits 128 characters, emoji included. You choose when it expires: after 1, 8 or 24 hours, after 1 week or never." },

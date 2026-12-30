@@ -5,7 +5,7 @@ import { _t } from './i18n.js?v=1.0.107';
    maximaliseren kan; het blijft niet vanzelf bovenaan. (Het "altijd bovenaan"-venster is weg.)
    Het venster hoort bij dezelfde pagina (zelfde herkomst): de app bouwt de inhoud gewoon zelf en zet die in het venster.
    De achtergrond van de app (afbeelding + wazig glas) komt mee. */
-import { NAAM } from './herlaad.js?v=1.0.5';
+import { NAAM } from './herlaad.js?v=1.0.6';
 import { watchDoc } from './fs-idle.js?v=2.4.2';
 export const BIG = { w: 960, h: 640 };
 

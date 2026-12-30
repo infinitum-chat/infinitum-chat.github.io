@@ -13,10 +13,10 @@ import { _t } from './i18n.js?v=1.0.107';
    Cloudflare Worker (worker.js): POST /turn geeft tijdelijke TURN-gegevens, en een pushmelding 'call' laat een gesloten app overgaan. */
 import { db } from './firebase.js?v=1.0.19';
 import { ZM, zp, zvw, zvh, zrect, zsrect } from './zoom.js?v=1.2.21';   // v1.2.3: GUI-schaal
-import { createPip } from './pip.js?v=2.4.95';
+import { createPip } from './pip.js?v=2.4.96';
 import { dockSet } from './dock.js?v=2.0.103';
 import { askShareMode, profile, tuneSender, retuneLive, describeSource, captureScreen, readActiveMode, applyModeBadge, noAudioNote, setMode, MODE_TEXT, MODE_SUB } from './share-quality.js?v=2.4.93';
-import { deelInfo, magVanzelf, vraagBalk, balkWeg } from './herlaad.js?v=1.0.5';
+import { deelInfo, magVanzelf, vraagBalk, balkWeg } from './herlaad.js?v=1.0.6';
 import { isFs, toggleFs, exitFs, herstelFs } from './fs.js?v=2.4.2';
 import { attachVolume, volumeSlider } from './volume.js?v=1.3.97';
 import { guardShare } from './echo-guard.js?v=1.3.97';
