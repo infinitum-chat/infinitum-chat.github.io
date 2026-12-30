@@ -4,7 +4,7 @@ import { h, IC, venster, vraag, toast, klok } from './quizui.js?v=1.0.22';
 import { baan, stap, nieuwP, duw, metMuur, L, R, OP, NEER, SPRING, SPRINT, E, H, W } from './tagbaan.js?v=1.0.2';
 import { Spel, krachtVan, MAX, KRACHT, STDK } from './tagspel.js?v=1.0.2';
 import { Bot, net } from './tagbot.js?v=1.0.2';
-import { Beeld, kic } from './tagteken.js?v=1.0.6';
+import { Beeld, kic } from './tagteken.js?v=1.0.7';
 import { pop, lees, VRIJ } from './tagpop.js?v=1.0.6';
 import { klank, muziek, volume, zetVolume } from './tagklank.js?v=1.0.6';
 export const WNAAM = () => ({ gewoon: _t('Gewoon'), besmetting: _t('Besmetting'), bom: _t('Bom'), teams: _t('Teams') }), WUITLEG = () => ({ gewoon: _t('Wie getikt wordt, is de tikker. Wie het kortst tikker was, wint.'), besmetting: _t('Wie getikt wordt, tikt mee. De laatste die overblijft wint.'), bom: _t('De tikker heeft een bom. Geef hem door voor hij afgaat, want dan lig je eruit.'), teams: _t('Rood tegen blauw. Wie getikt wordt, staat stil tot een teamgenoot die aantikt. Halverwege wissel je om.') }), TNAAM = () => [_t('Rood'), _t('Blauw')];

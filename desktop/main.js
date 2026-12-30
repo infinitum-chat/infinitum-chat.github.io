@@ -195,7 +195,7 @@ function createWindow() {
   });
   win.webContents.on('did-navigate', () => {
     if (djTap) djTap.stop(); if (sysTap) sysTap.stop();   // 1.1.14: pagina opnieuw geladen: DJ-geluid stoppen
-    vorige = gedeeld ? { ...gedeeld, tot: Date.now() + 90000 } : null; gedeeld = null;   // 1.1.37: zie 'share-again'
+    vorige = gedeeld ? { ...gedeeld, tot: Date.now() + 90000 } : null; gedeeld = null;   // 1.1.38: zie 'share-again'
     try { if (process.platform === 'darwin') app.dock?.setBadge(''); else if (process.platform === 'win32') win.setOverlayIcon(null, ''); } catch {}   // 1.1.17: de pagina zet het getal zelf weer
   });
   // 1.1.36: de pagina is gecrasht: opnieuw laden in plaats van een leeg blauw venster (zie crash.js)
@@ -337,7 +337,7 @@ function setupPermissions() {
 // 1.1.15: bij een DJ-set vraagt de site eerst 'djtap-arm-window'; het eerstvolgende schermdelen kiest dan zelf het venster van rekordbox
 // (zonder keuzevenster, en dus ook zonder het keuzevenster van macOS). Lukt dat niet, dan gewoon het eigen keuzevenster.
 let djArmUntil = 0, djArmT = null, djArmApp = /rekordbox/i;
-/* 1.1.37: herlaad je de pagina terwijl je je scherm deelt, dan mag de site precies datzelfde scherm of venster nog een keer delen zonder
+/* 1.1.38: herlaad je de pagina terwijl je je scherm deelt, dan mag de site precies datzelfde scherm of venster nog een keer delen zonder
    keuzevenster. Alleen wat jij net zelf koos (vorige), alleen kort na het herladen, en één keer per keer herladen. Op een Mac met het
    keuzevenster van macOS weten we niet wat je koos; dan vraagt de site het gewoon opnieuw. */
 let gedeeld = null, vorige = null, weerUntil = 0, weerT = null;
