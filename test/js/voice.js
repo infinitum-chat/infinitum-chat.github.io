@@ -1,4 +1,4 @@
-import { _t } from './i18n.js?v=1.0.112';
+import { _t } from './i18n.js?v=1.0.113';
 /* =====================  Spraakkanalen (v0.20)  =====================
    Meerdere mensen praten tegelijk in een spraakkanaal van een server. Het geluid gaat rechtstreeks tussen de toestellen
    (WebRTC, "mesh": iedereen heeft een verbinding met iedereen; daarom maximaal 8 deelnemers). Er wordt niets opgenomen of opgeslagen.
@@ -19,21 +19,21 @@ import { _t } from './i18n.js?v=1.0.112';
 import { db } from './firebase.js?v=1.0.19';
 import { ZM, zp, zvw, zvh, zrect, zsrect } from './zoom.js?v=1.2.21';   // v1.2.3: GUI-schaal
 import { BACKEND } from './db.js?v=1.0.33';
-import { createPip } from './pip.js?v=2.4.101';
-import { dockSet } from './dock.js?v=2.0.108';
-import { askShareMode, profile, tuneSender, retuneLive, describeSource, captureScreen, readActiveMode, applyModeBadge, noAudioNote, setMode, MODE_TEXT, MODE_SUB } from './share-quality.js?v=2.4.98';
-import { deelInfo, magVanzelf, vraagBalk, balkWeg } from './herlaad.js?v=1.0.11';
+import { createPip } from './pip.js?v=2.4.102';
+import { dockSet } from './dock.js?v=2.0.109';
+import { askShareMode, profile, tuneSender, retuneLive, describeSource, captureScreen, readActiveMode, applyModeBadge, noAudioNote, setMode, MODE_TEXT, MODE_SUB } from './share-quality.js?v=2.4.99';
+import { deelInfo, magVanzelf, vraagBalk, balkWeg } from './herlaad.js?v=1.0.12';
 import { fsElement, isFs as isFsEl, toggleFs, exitAnyFs, herstelFs } from './fs.js?v=2.4.2';
-import { attachVolume, volumeSlider, useOutput } from './volume.js?v=1.3.102';
-import { guardShare } from './echo-guard.js?v=1.3.102';
-import { openMic, micHelp, listMics, loadFx, saveFx } from './audio-fx.js?v=1.3.102';
+import { attachVolume, volumeSlider, useOutput } from './volume.js?v=1.3.103';
+import { guardShare } from './echo-guard.js?v=1.3.103';
+import { openMic, micHelp, listMics, loadFx, saveFx } from './audio-fx.js?v=1.3.103';
 import { withArrow, closeArrowMenu } from './arrow-menu.js?v=2.4.3';   // v2.4.0: pijltjes naast microfoon, camera en stream
-import { djSupport, rekordboxOpen, djAppName, askDjStart, captureDjWindow, openDjSource, stereoSdp, tuneDjSender } from './dj.js?v=2.0.101';
+import { djSupport, rekordboxOpen, djAppName, askDjStart, captureDjWindow, openDjSource, stereoSdp, tuneDjSender } from './dj.js?v=2.0.102';
 import {
   collection, doc, setDoc, updateDoc, deleteDoc, getDocs, onSnapshot, query, where, serverTimestamp
 } from './db.js?v=1.0.33';
 import { sfx } from './sfx.js?v=2.4.4';   // v2.2.1
-import { CAM_IC, canCam, openCam, tuneCam, camVideo, showCam, camFsBtn, cornerBox, fillCorner, camMenuRows } from './camera.js?v=2.4.101';   // v2.3.1: camera (v2.3.2: groot, volledig scherm, hoekje)
+import { CAM_IC, canCam, openCam, tuneCam, camVideo, showCam, camFsBtn, cornerBox, fillCorner, camMenuRows } from './camera.js?v=2.4.102';   // v2.3.1: camera (v2.3.2: groot, volledig scherm, hoekje)
 
 const STALE_MS = 100000;       // geen hartslag zo lang = weg
 const BEAT_MS = 25000;         // hartslag (pb154: was 40 s; de server haalt je pas na 110 s zonder hartslag weg)

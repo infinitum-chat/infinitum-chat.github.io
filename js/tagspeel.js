@@ -1,12 +1,12 @@
 /* Tag: één potje op het scherm. Je eigen poppetje beweegt hier meteen; de host beslist wie wie tikt en stuurt de stand rond. Valt de host weg, dan gaat een ander verder met de laatste stand. */
-import { _t } from './i18n.js?v=1.0.112';
-import { h, IC, venster, vraag, toast, klok } from './quizui.js?v=1.0.32';
+import { _t } from './i18n.js?v=1.0.113';
+import { h, IC, venster, vraag, toast, klok } from './quizui.js?v=1.0.33';
 import { baan, stap, klim, nieuwP, duw, metMuur, L, R, OP, NEER, SPRING, SPRINT, E, H, W } from './tagbaan.js?v=1.0.3';
 import { Spel, krachtVan, MAX, KRACHT, STDK } from './tagspel.js?v=1.0.3';
 import { Bot, net } from './tagbot.js?v=1.0.3';
-import { Beeld, kic } from './tagteken.js?v=1.0.17';
-import { pop, lees, VRIJ } from './tagpop.js?v=1.0.16';
-import { klank, muziek, volume, zetVolume } from './tagklank.js?v=1.0.16';
+import { Beeld, kic } from './tagteken.js?v=1.0.18';
+import { pop, lees, VRIJ } from './tagpop.js?v=1.0.17';
+import { klank, muziek, volume, zetVolume } from './tagklank.js?v=1.0.17';
 export const WNAAM = () => ({ gewoon: _t('Gewoon'), besmetting: _t('Besmetting'), bom: _t('Bom'), teams: _t('Teams') }), WUITLEG = () => ({ gewoon: _t('Wie getikt wordt, is de tikker. Wie het kortst tikker was, wint.'), besmetting: _t('Wie getikt wordt, tikt mee. De laatste die overblijft wint.'), bom: _t('De tikker heeft een bom. Geef hem door voor hij afgaat, want dan lig je eruit.'), teams: _t('Rood tegen blauw. Wie getikt wordt, staat stil tot een teamgenoot die aantikt. Halverwege wissel je om.') }), TNAAM = () => [_t('Rood'), _t('Blauw')];
 export const BNAAM = () => ({ speeltuin: _t('Speeltuin'), daken: _t('Daken van de stad'), kasteel: _t('Kasteel'), ruimte: _t('Ruimte'), strand: _t('Strand'), fabriek: _t('Fabriek') }), KNAAM = () => ({ snel: _t('Sneller'), hoog: _t('Hoger springen'), weg: _t('Onzichtbaar'), vries: _t('Bevriezen'), schild: _t('Schild'), wissel: _t('Van plek wisselen'), mini: _t('Mini'), terug: _t('Terugspoelen'), nep: _t('Nep-ik'), zweef: _t('Zweven'), slijm: _t('Slijm'), wind: _t('Windstoot'), draai: _t('Draaikolk'), inkt: _t('Inkt'), steen: _t('Muurtje'), magneet: _t('Magneet') });
 export const KUITLEG = () => ({ snel: _t('5 tellen lang ren je veel harder.'), hoog: _t('7 tellen lang spring je hoger.'), weg: _t('5 tellen lang ziet bijna niemand je.'), vries: _t('Tegenstanders dicht bij je staan even stil.'), schild: _t('4 tellen lang kan niemand je tikken. Alleen voor lopers.'), wissel: _t('Je ruilt van plek met wie het verst weg is.'), mini: _t('6 tellen lang ben je half zo groot, dus lastiger te raken. Alleen voor lopers.'), terug: _t('Je springt terug naar waar je 3 tellen geleden was.'), nep: _t('Een kopie van jou rent de andere kant op. Tikt iemand die, dan verdwijnt hij in een wolkje.'), zweef: _t('4 tellen lang val je heel langzaam, zodat je over grote gaten komt.'), slijm: _t('Je legt een plas neer. Wie erin stapt, is een paar tellen traag.'), wind: _t('Iedereen dicht bij je vliegt een stuk weg.'), draai: _t('Bij tegenstanders dichtbij zijn links en rechts 3 tellen omgedraaid.'), inkt: _t('Tegenstanders krijgen 3 tellen inktvlekken op hun scherm.'), steen: _t('Je zet achter je een blok neer dat na 5 tellen weer verdwijnt.'), magneet: _t('Je trekt lopers dichtbij even naar je toe. Alleen voor de tikker.') });
