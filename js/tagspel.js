@@ -1,7 +1,7 @@
 /* Tag: de regels. Eén speler (de host) laat dit draaien en zegt wie wie tikt; de anderen krijgen de stand (S) te horen. Iedereen beweegt zijn eigen poppetje, zodat dat altijd direct reageert.
    Teams (S.jg = welk team nu tikt, p.tm = 0 of 1, p.vs = staat bevroren stil tot een teamgenoot je aantikt): de ronde heeft twee helften, in de tweede tikt het andere team. S.ts = hoe lang elk team het andere gemiddeld stil liet staan.
    S is gewone JSON: valt de host weg, dan gaat een ander met dezelfde S verder. Tijden zijn milliseconden op de klok van de host. */
-import { baan, BANEN, BR, HO, W, T as VAK, KOL, RIJ, L, R, SPRING, stap, nieuwP, metMuur, grond } from './tagbaan.js?v=1.0.2';
+import { baan, BANEN, BR, HO, W, T as VAK, KOL, RIJ, L, R, SPRING, stap, nieuwP, metMuur, grond } from './tagbaan.js?v=1.0.3';
 export const WIJZE = ['gewoon', 'besmetting', 'bom', 'teams'], MAX = 8;
 /* de krachten uit een blokje. De eerste zes staan altijd aan, de rest zet je zelf aan (o.kr = welke er meedoen) */
 export const KRACHT = ['snel', 'hoog', 'weg', 'vries', 'schild', 'wissel', 'mini', 'terug', 'nep', 'zweef', 'slijm', 'wind', 'draai', 'inkt', 'steen', 'magneet'], STDK = KRACHT.slice(0, 6);

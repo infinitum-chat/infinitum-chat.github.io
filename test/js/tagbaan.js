@@ -131,6 +131,12 @@ export const nieuwP = (x, y, k = 1) => ({ x, y, vx: 0, vy: 0, k, vi: 0, gr: fals
 export const BAND = 125; const LOOP = 300, SPR = 640, DUB = 560, VAL = 1560, MAXV = 900;
 const tegel = (M, k, r) => (k < 0 || k >= KOL ? '#' : r < 0 || r >= RIJ ? '.' : M.v[r][k]);
 const dichtOp = (M, x0, x1, y0, y1) => { for (let r = Math.floor(y0 / T); r <= Math.floor((y1 - .01) / T); r++) for (let k = Math.floor(x0 / T); k <= Math.floor((x1 - .01) / T); k++) if (tegel(M, k, r) === '#') return true; return false; };
+/* Met alleen de springknop ook een ladder op: sta je ervoor of hang je eraan en loop je niet opzij, dan klim je zolang je hem vasthoudt. Loop je wel opzij, dan spring je gewoon (ook van de ladder af) */
+export function klim(M, p, i) {
+  const lv = (y) => tegel(M, Math.floor(p.x / T), Math.floor(y / T)) === 'H'; if (!(i & SPRING) || !(lv(p.y - HO / 2) || lv(p.y - 4))) { p.kl = false; return i; }
+  if (!(i & (L | R)) || (p.kl && p.lad && p.vi & SPRING)) { p.kl = true; return i & NEER ? i : i | OP; } p.kl = false; return i;
+}
+
 /* Eén stapje. p: het poppetje, i: wat er ingedrukt is, t: tijd in de ronde, e: { snel, hoog, vast, traag, zweef, om } (krachten van dit moment) */
 export function stap(M, p, i, dt, t, e = {}) {
   p.ev = 0; if (e.vast) i = 0; if (e.om) i = (i & ~(L | R)) | (i & L ? R : 0) | (i & R ? L : 0); const nw = i & ~p.vi; p.vi = i; const w2 = BR / 2, ri = (i & R ? 1 : 0) - (i & L ? 1 : 0), max = LOOP * (e.snel ? 1.42 : 1) * (e.traag ? .45 : 1);
