@@ -195,6 +195,7 @@ function createWindow() {
   });
   win.webContents.on('did-navigate', () => {
     if (djTap) djTap.stop(); if (sysTap) sysTap.stop();   // 1.1.14: pagina opnieuw geladen: DJ-geluid stoppen
+    vorige = gedeeld ? { ...gedeeld, tot: Date.now() + 90000 } : null; gedeeld = null;   // 1.1.37: zie 'share-again'
     try { if (process.platform === 'darwin') app.dock?.setBadge(''); else if (process.platform === 'win32') win.setOverlayIcon(null, ''); } catch {}   // 1.1.17: de pagina zet het getal zelf weer
   });
   // 1.1.36: de pagina is gecrasht: opnieuw laden in plaats van een leeg blauw venster (zie crash.js)
@@ -336,22 +337,39 @@ function setupPermissions() {
 // 1.1.15: bij een DJ-set vraagt de site eerst 'djtap-arm-window'; het eerstvolgende schermdelen kiest dan zelf het venster van rekordbox
 // (zonder keuzevenster, en dus ook zonder het keuzevenster van macOS). Lukt dat niet, dan gewoon het eigen keuzevenster.
 let djArmUntil = 0, djArmT = null, djArmApp = /rekordbox/i;
+/* 1.1.37: herlaad je de pagina terwijl je je scherm deelt, dan mag de site precies datzelfde scherm of venster nog een keer delen zonder
+   keuzevenster. Alleen wat jij net zelf koos (vorige), alleen kort na het herladen, en één keer per keer herladen. Op een Mac met het
+   keuzevenster van macOS weten we niet wat je koos; dan vraagt de site het gewoon opnieuw. */
+let gedeeld = null, vorige = null, weerUntil = 0, weerT = null;
+const weerAan = () => !!vorige && Date.now() < weerUntil;
+ipcMain.handle('share-again', async (e, id) => {
+  if (!mediaOk(e) || !vorige || id !== vorige.id || Date.now() > vorige.tot) return false;
+  let er = false; try { er = (await desktopCapturer.getSources({ types: ['screen', 'window'], thumbnailSize: { width: 0, height: 0 } })).some((s) => s.id === id); } catch {}
+  if (!er) { vorige = null; return false; }
+  weerUntil = Date.now() + 8000; clearTimeout(weerT); weerT = setTimeout(() => { weerUntil = 0; installDisplayHandler(); }, 8000); installDisplayHandler();
+  return true;
+});
 const macPicker = () => process.platform === 'darwin' && macMajor() >= 15;
 function installDisplayHandler() {
-  const armed = Date.now() < djArmUntil;
+  const armed = Date.now() < djArmUntil || weerAan();
   session.defaultSession.setDisplayMediaRequestHandler(async (request, callback) => {
-    const auto = Date.now() < djArmUntil;
+    const auto = Date.now() < djArmUntil, weer = weerAan() && request.frame === win?.webContents.mainFrame ? vorige : null;
+    if (weer) { vorige = null; weerUntil = 0; clearTimeout(weerT); setTimeout(installDisplayHandler, 0); }
     if (auto) { djArmUntil = 0; clearTimeout(djArmT); setTimeout(installDisplayHandler, 0); }
     try {
       if (process.platform === 'darwin' && !(await macScreenOk())) return callback({});
       const raw = await desktopCapturer.getSources({ types: ['screen', 'window'], thumbnailSize: { width: 320, height: 180 }, fetchWindowIcons: false });
       if (auto) { const rb = raw.find((s) => djArmApp.test(s.name) && !s.id.startsWith('screen:')); if (rb) return callback({ video: rb }); }
+      if (weer) {   // is het intussen weg (venster gesloten), dan niets delen: nooit zomaar iets anders
+        const s = raw.find((x) => x.id === weer.id); if (!s) return callback({});
+        gedeeld = weer; return callback(weer.audio && process.platform === 'win32' && request.audioRequested ? { video: s, audio: 'loopback' } : { video: s });
+      }
       const list = raw.map((s) => ({ id: s.id, name: s.name, thumb: s.thumbnail.toDataURL() }));
       const canAudio = process.platform === 'win32' && !!request.audioRequested;
       const pick = await pickSource(list, canAudio);
       const src = pick && raw.find((s) => s.id === pick.id);
       if (!src) return callback({});
-      lastShareAudio = !!pick.audio;
+      lastShareAudio = !!pick.audio; gedeeld = { id: src.id, audio: !!pick.audio };
       callback(canAudio && pick.audio ? { video: src, audio: 'loopback' } : { video: src });
     } catch (e) { console.error('Schermdelen:', e); try { callback({}); } catch {} }
   }, macPicker() && !armed ? { useSystemPicker: true } : undefined);

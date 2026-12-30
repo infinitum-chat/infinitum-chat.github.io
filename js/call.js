@@ -1,4 +1,4 @@
-import { _t } from './i18n.js?v=1.0.100';
+import { _t } from './i18n.js?v=1.0.101';
 /* =====================  Bellen (v0.19, alleen Infinitum Prime kan bellen)  =====================
    Spraakoproepen in DM's met WebRTC. Het geluid gaat rechtstreeks van het ene toestel naar het andere (peer-to-peer) en wordt
    nergens opgeslagen. Lukt een directe verbinding niet (streng netwerk, mobiel internet), dan gaat het versleutelde geluid via de gratis
@@ -13,16 +13,17 @@ import { _t } from './i18n.js?v=1.0.100';
    Cloudflare Worker (worker.js): POST /turn geeft tijdelijke TURN-gegevens, en een pushmelding 'call' laat een gesloten app overgaan. */
 import { db } from './firebase.js?v=1.0.19';
 import { ZM, zp, zvw, zvh, zrect, zsrect } from './zoom.js?v=1.2.21';   // v1.2.3: GUI-schaal
-import { createPip } from './pip.js?v=2.4.88';
-import { dockSet } from './dock.js?v=2.0.97';
-import { askShareMode, profile, tuneSender, retuneLive, describeSource, captureScreen, readActiveMode, applyModeBadge, noAudioNote, setMode, MODE_TEXT, MODE_SUB } from './share-quality.js?v=2.4.87';
-import { isFs, toggleFs, exitFs } from './fs.js?v=2.4.1';
-import { attachVolume, volumeSlider } from './volume.js?v=1.3.91';
-import { guardShare } from './echo-guard.js?v=1.3.91';
-import { openMic, micHelp, listMics, loadFx, saveFx } from './audio-fx.js?v=1.3.91';
+import { createPip } from './pip.js?v=2.4.89';
+import { dockSet } from './dock.js?v=2.0.98';
+import { askShareMode, profile, tuneSender, retuneLive, describeSource, captureScreen, readActiveMode, applyModeBadge, noAudioNote, setMode, MODE_TEXT, MODE_SUB } from './share-quality.js?v=2.4.88';
+import { deelInfo, magVanzelf, vraagBalk, balkWeg } from './herlaad.js?v=1.0.0';
+import { isFs, toggleFs, exitFs, herstelFs } from './fs.js?v=2.4.2';
+import { attachVolume, volumeSlider } from './volume.js?v=1.3.92';
+import { guardShare } from './echo-guard.js?v=1.3.92';
+import { openMic, micHelp, listMics, loadFx, saveFx } from './audio-fx.js?v=1.3.92';
 import { withArrow, closeArrowMenu } from './arrow-menu.js?v=2.4.3';   // v2.4.0: pijltjes naast microfoon, camera en stream
 import { sfx } from './sfx.js?v=2.4.4';   // v2.2.1: dezelfde geluidjes als in spraakkanalen
-import { CAM_IC, canCam, openCam, tuneCam, camVideo, showCam, camFsBtn, cornerBox, fillCorner, camMenuRows } from './camera.js?v=2.4.90';   // v2.3.1: camera (v2.3.2: groot, volledig scherm, hoekje)
+import { CAM_IC, canCam, openCam, tuneCam, camVideo, showCam, camFsBtn, cornerBox, fillCorner, camMenuRows } from './camera.js?v=2.4.91';   // v2.3.1: camera (v2.3.2: groot, volledig scherm, hoekje)
 import {
   collection, doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, query, where, serverTimestamp, BACKEND, pbCall
 } from './db.js?v=1.0.33';
@@ -209,10 +210,11 @@ export function createCalls(X) {
       if (s === 'connected') {
         clearTimeout(c.lostT); clearTimeout(c.rT); clearInterval(c.pollT); clearTimeout(c.rjT); c.lostAt = 0; c.pollT = 0;
         if (!c.t0) c.t0 = Date.now();
-        if (c.status !== 'lost' && c.status !== 'connected') sfx('join');   // v2.2.1: jullie zijn (weer) samen in het gesprek; niet na alleen even haperen
+        if (c.status !== 'lost' && c.status !== 'connected' && !stil(c)) sfx('join');   // v2.2.1: jullie zijn (weer) samen in het gesprek; niet na alleen even haperen
         if (!c.tick) c.tick = setInterval(paintTime, 1000);   // pb135: na terugkomen loopt de tijd door vanaf het begin van het gesprek
         else if (c.status === 'lost') console.info('[Infinitum] bellen: verbinding hersteld');
         setStatus('connected');
+        if (c.terug) terugZetten(c);
       } else if (s === 'disconnected' || s === 'failed') lost(c, s);
     };
     return pc;
@@ -312,7 +314,11 @@ export function createCalls(X) {
     // pb272: je bent op een ander apparaat in dit gesprek gestapt: hier stoppen (zonder op te hangen)
     if (!c.rejoining && r && r.take && r.from === me && r.dev && r.dev !== DEV) return finish(_t('Je gaat verder in dit gesprek op een ander apparaat.'));   // de tijd op de kaart = de tijd in de chat (begin volgens de server)
     if (c.rejoining) {   // wij komen terug: wachten op het antwoord van wie bleef
+      // jullie herladen allebei tegelijk: wie volgens de server als eerste terugkwam biedt opnieuw aan, de ander wacht daarop
+      if (d.left === peer) { const w = c.terug; cleanup(); takeAlone(c.id, d, c.role, peer, c.peer.name, w); return; }
       if (d.left !== me && d.left) return finish(_t('Het gesprek is beëindigd.'));
+      c.laatst = d;
+      if (c.rjKlaar && d.left === me && r && r.from === peer && (c.rjWeer || 0) < 4 && c.pc?.signalingState === 'have-local-offer') { c.rjWeer = (c.rjWeer || 0) + 1; c.rjN++; pbCall('/api/call-rejoin', { id: c.id, n: c.rjN, sdp: c.pc.localDescription.sdp }).catch(() => {}); return; }
       if (r && r.from === me && r.n === c.rjN && r.answer && r.answer.sdp && c.pc && c.pc.signalingState === 'have-local-offer') {
         c.rejoining = false;
         c.pc.setRemoteDescription({ type: 'answer', sdp: r.answer.sdp }).catch(e => { if (c === state.c) leaveNow(c, _t('Terugkomen is niet gelukt: {0}', (e.message || e))); });
@@ -329,6 +335,10 @@ export function createCalls(X) {
   }
   // de ander hing op: jij blijft nog even, zonder verbinding
   function goAlone(c, d, quiet) {
+    // de ander herlaadt de pagina of stapt over naar een ander apparaat: die is er zo weer, dus volledig scherm en geluid van de stream blijven zoals ze waren
+    const vol = quiet && !!c.remoteSharing && !!c.fsBox && isFs(c.fsBox), pfs = !!(quiet && c.pipFs);
+    clearTimeout(c.evenT); c.even = !!quiet;
+    if (quiet) { c.stilTot = Date.now() + 20000; c.sOnTerug = !!c.sOn; c.evenT = setTimeout(() => { c.even = false; if (c !== state.c) return; if (c.fsHold && !c.remoteSharing) { c.fsHold = false; exitFs(c.fsBox); } if (c.alone) setStatus('alone'); paintCard(); }, 15000); }
     c.alone = true;
     clearTimeout(c.lostT); clearTimeout(c.rT); clearInterval(c.pollT); clearTimeout(c.rjT); c.lostAt = 0; c.pollT = 0;
     // v2.0.3 pb145: je blijft je scherm delen als de ander ophangt; komt die terug, dan ziet die het meteen weer (zie reattachShare)
@@ -336,10 +346,11 @@ export function createCalls(X) {
     c.pc = null; c.dc = null; c.mdc = null;
     stopSpeaking(c);
     try { c.audio.srcObject = null; if (c.saudio) c.saudio.srcObject = null; } catch {}
-    setRemoteShare(c, false);
+    if (vol) { c.remoteSharing = false; setRemoteMode(c, ''); c.sOn = false; shareAudio(c); } else setRemoteShare(c, false);
+    if (pfs) c.pipFs = true;
     c.remoteCam = false; c.cdc = null; try { if (c.cvideo) c.cvideo.srcObject = null; } catch {}   // v2.3.1 (je eigen camera blijft aan, net als delen)
-    clearTimeout(c.fsHoldT); c.fsHold = false;
-    try { exitFs(c.fsBox); quietExit(c.vw); } catch {}
+    clearTimeout(c.fsHoldT); c.fsHold = vol;
+    try { if (!vol) exitFs(c.fsBox); quietExit(c.vw); if (pfs) c.pipFs = true; } catch {}
     c.leftAt = Number(d.leftAt) || Date.now();
     c.rjN = 0;   // v2.2.1: de server wist bij ophangen de vorige terugkom-poging, dus de teller begint weer bij 1 (anders werd elke tweede keer terugkomen genegeerd)
     clearTimeout(c.aloneT);
@@ -389,6 +400,7 @@ export function createCalls(X) {
       c.k = ufragOf(r.offer.sdp); c.iceN = 0; c.appliedN = 0;   // herstellen (ICE-herstart) hoort nu bij deze nieuwe verbinding
       c.alone = false; clearTimeout(c.aloneT);
       setStatus('connecting'); paintCard();
+      if (pc.connectionState === 'connected') pc.onconnectionstatechange();   // de verbinding kan er al staan voordat de server antwoordt; anders bleef er "Verbinden…" staan
       if (!r.take) X.toast(_t('{0} is terug in het gesprek.', c.peer.name));   // pb272: bij overstappen naar een ander apparaat geen melding
       // komt de verbinding niet tot stand, dan telt de ander weer als weg (jij blijft)
       clearTimeout(c.rjT); c.rjT = setTimeout(() => { if (c === state.c && c.pc === pc && pc.connectionState !== 'connected' && !c.alone) giveUp(c); }, REJOIN_MS);
@@ -400,7 +412,7 @@ export function createCalls(X) {
   // ophangen terwijl je terugkwam (of het lukte niet): weer als "weg" tellen bij de server
   function leaveNow(c, msg) { pbCall('/api/call-leave', { id: c.id }).catch(() => {}); finish(msg); }
   // jij komt terug in een gesprek dat je verliet (via Deelnemen in de chat of de belknop)
-  async function rejoin(id, peerName) {
+  async function rejoin(id, peerName, terug) {   // terug: wat er liep voor het herladen (zie herstel)
     if (!PB || !id) return;
     if (state.c) {
       if (state.c.id === id) return X.toast(_t('Je zit al in dit gesprek.'));
@@ -416,14 +428,15 @@ export function createCalls(X) {
     // pb272: zit je er op een ander apparaat in, dan stap je over naar dit apparaat (het andere apparaat stopt ermee)
     const take = d.left !== me;
     const role = d.caller === me ? 'caller' : 'callee', peerUid = role === 'caller' ? d.callee : d.caller;
-    if (take && d.left === peerUid) return takeAlone(id, d, role, peerUid, peerName);
+    if (take && d.left === peerUid) return takeAlone(id, d, role, peerUid, peerName, terug);
     const c = state.c = { role, id, peer: { uid: peerUid, name: peerName || (role === 'callee' ? d.callerName : '') || _t('Iemand') }, chatId: d.chatId, status: 'connecting', muted: false, audio: h('audio', { autoplay: true, playsinline: true }), video: h('video', { autoplay: true, playsinline: true, muted: true }), relay: false, rejoining: true, t0: Number(d.t0) || 0, answered: true };
+    zetTerug(c, terug);
     document.body.append(c.audio);
     audioCtx(c);   // v2.2.1: nu je klikt (zie audioCtx)
     paintCard();
     try {
       const icep = iceServers(id); icep.catch(() => {});
-      c.stream = await mic(c);
+      c.stream = await mic(c); dempZo(c);
       if (state.c !== c) return drop(c);
       const ice = await icep; c.relay = ice.relay;
       if (state.c !== c) return drop(c);
@@ -437,6 +450,8 @@ export function createCalls(X) {
       if (take) await pbCall('/api/call-take', { id, n: c.rjN, sdp: pc.localDescription.sdp, dev: DEV });
       else await pbCall('/api/call-rejoin', { id, n: c.rjN, sdp: pc.localDescription.sdp });
       if (state.c !== c) return;
+      c.rjKlaar = true; if (c.rejoining && c.laatst) onDoc(c, c.laatst);
+      if (state.c !== c) return;
       c.rjT = setTimeout(() => { if (state.c === c && (!c.pc || c.pc.connectionState !== 'connected')) leaveNow(c, _t('{0} is niet gelukt: {1} reageert niet. Probeer het zo nog eens.', take ? _t('Overstappen') : _t('Terugkomen'), c.peer.name)); }, REJOIN_MS);
       c.audio.play().catch(() => {});
       try { navigator.wakeLock?.request('screen').then(w => { c.wake = w; }).catch(() => {}); } catch {}
@@ -446,13 +461,14 @@ export function createCalls(X) {
   }
   /* pb272: je zit op een ander apparaat alleen in het gesprek (de ander hing op en kan terugkomen): dat "wachten" gaat verder op dit apparaat.
      Er is dan nog geen verbinding; komt de ander terug, dan antwoordt dit apparaat. */
-  async function takeAlone(id, d, role, peerUid, peerName) {
+  async function takeAlone(id, d, role, peerUid, peerName, terug) {
     const c = state.c = { role, id, peer: { uid: peerUid, name: peerName || (role === 'callee' ? d.callerName : '') || _t('Iemand') }, chatId: d.chatId, status: 'alone', muted: false, audio: h('audio', { autoplay: true, playsinline: true }), video: h('video', { autoplay: true, playsinline: true, muted: true }), relay: false, alone: true, t0: Number(d.t0) || 0, answered: true, rjN: 0 };
+    zetTerug(c, terug);
     document.body.append(c.audio);
     audioCtx(c);
     paintCard();
     try {
-      c.stream = await mic(c);
+      c.stream = await mic(c); dempZo(c);
       if (state.c !== c) return drop(c);
       await pbCall('/api/call-take', { id, dev: DEV });
       if (state.c !== c) return;
@@ -465,6 +481,55 @@ export function createCalls(X) {
       if (state.c === c) finish(e?.status === 404 ? _t('Overstappen naar dit apparaat kan nog niet: de server moet eerst bijgewerkt worden (pb272).') : (e && e.message) || _t('Overstappen is niet gelukt.'));
     }
   }
+  /* ---------- herladen tijdens het gesprek (zie herlaad.js) ---------- */
+  function bewaar() {
+    const c = state.c; if (!c || !PB || !(c.t0 > 0) || c.status === 'incoming') return null;
+    const w = c.terug || {}, venster = pip.plek() || w.pip || null;   // w = iets van een vorige keer herladen dat nog niet terug was
+    return { soort: 'bel', id: c.id, naam: c.peer.name, muted: !!c.muted, geluid: !!(c.sOn || c.sOnTerug), cam: !!(c.cam || w.cam), deel: (c.sharing && deelInfo(c.screen, c.shareMode)) || w.deel || null,
+      pip: venster, pipFs: !!(c.pipFs || (venster && w.pipFs)), fs: !!((c.fsBox && isFs(c.fsBox)) || w.fs), fsCam: c.fsCam || null, fsSwap: !!c.fsSwap, camBig: c.camBig || null, keek: !!(c.remoteSharing || w.keek) };
+  }
+  function zetTerug(c, w) {
+    if (!w) return;
+    c.terug = w; c.muted = !!w.muted; c.sOnTerug = !!w.geluid; c.stilTot = Date.now() + 20000; c.pipFs = !!(w.pip && w.pipFs);
+    c.tick = setInterval(paintTime, 1000);
+  }
+  const dempZo = (c) => { if (c.muted) c.stream?.getAudioTracks().forEach(t => { t.enabled = false; }); };   // stond je microfoon uit, dan blijft hij uit
+  /** na het herladen: terug in het gesprek; klaar() zodra het gesprek zelf weer onthouden wordt. Geeft terug of het lukte. */
+  async function herstel(w, klaar) {
+    if (!w.id) return false;
+    await rejoin(w.id, w.naam, w);
+    const c = state.c; if (!c || c.id !== w.id) return false;
+    klaar?.();
+    if (c.alone) terugZetten(c);
+    return true;
+  }
+  const tot = (f, ms) => new Promise(r => { const t0 = Date.now(), iv = setInterval(() => { if (f() || Date.now() - t0 > ms) { clearInterval(iv); r(); } }, 100); });
+  // de verbinding staat weer: camera, delen, los venster en volledig scherm zoals het was
+  async function terugZetten(c) {
+    const w = c.terug; if (!w || c.zetBezig) return; c.zetBezig = true;
+    const hier = () => state.c === c;
+    try {
+      const beeld = (async () => {
+        if (w.pip || w.fs) await tot(() => !hier() || c.alone || (w.keek ? c.remoteSharing : !w.fs || (w.fsCam === 'me' ? c.cam : c.remoteCam)), 6000);   // eerst het beeld, zodat het venster niet leeg flitst
+        if (!hier()) return;
+        if (w.camBig && camEl(c, w.camBig)) c.camBig = w.camBig;
+        if (w.pip && !pip.active()) { await openPip(w.pip); w.pip = null; }
+        else if (w.fs && !pip.active() && (c.remoteSharing || fsCamEl(c))) { c.fsCam = w.fsCam; c.fsSwap = !!w.fsSwap; enterFs(c, true); }
+        w.fs = false;
+      })();
+      if (w.cam && !c.cam) { if (await camKlaar()) await startCam(); w.cam = false; }
+      if (w.deel && !c.alone && hier() && !c.sharing) {
+        const deel = w.deel;
+        if (await magVanzelf(deel)) await startShare(null, deel);
+        if (hier() && !c.sharing) vraagBalk(h, _t('Je deelde je scherm. Wil je verdergaan?'), _t('Weer delen'), () => { if (hier() && !c.sharing) startShare(null, deel); });
+        w.deel = null;
+      }
+      await beeld;
+    } finally { c.zetBezig = false; if (!(c.alone && w.deel)) c.terug = null; }   // alleen? dan deel je weer zodra de ander er is
+    if (hier()) paintCard();
+  }
+  // alleen vanzelf de camera aan als de browser het al mag (geen vraag uit het niets)
+  async function camKlaar() { try { return (await navigator.permissions.query({ name: 'camera' })).state === 'granted'; } catch { return true; } }
   // de belknop: kun je nog terug in een gesprek met deze persoon, dan kom je terug in plaats van opnieuw te bellen
   async function joinableWith(peerUid) {
     if (!PB || !S.me) return '';
@@ -480,11 +545,12 @@ export function createCalls(X) {
 
   /* ---------- scherm delen ---------- */
   const canShare = () => !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia);
+  const stil = (c) => Date.now() < (c.stilTot || 0);   // net herladen (jij of de ander): geen geluidjes, het gesprek liep gewoon door
   function setRemoteShare(c, on) {
-    if (!!c.remoteSharing !== !!on && !c.alone && c === state.c && c.status === 'connected') sfx(on ? 'shareOn' : 'shareOff');   // v2.2.1: de ander begint of stopt met delen
+    if (!!c.remoteSharing !== !!on && !c.alone && !stil(c) && c === state.c && c.status === 'connected') sfx(on ? 'shareOn' : 'shareOff');   // v2.2.1: de ander begint of stopt met delen
     c.remoteSharing = !!on;
     if (!on) setRemoteMode(c, '');
-    c.sOn = false;   // v0.34: het geluid van een nieuwe stream staat altijd eerst uit (gemute); je zet het zelf aan
+    c.sOn = !!(on && c.sOnTerug); if (on) c.sOnTerug = false;   // v0.34: het geluid van een nieuwe stream staat altijd eerst uit (gemute); je zet het zelf aan
     shareAudio(c);
     // pb273: valt de stream even weg (bijv. de ander kiest een ander venster), dan blijft volledig scherm 15 s staan; komt hij terug, dan loopt alles gewoon door
     clearTimeout(c.fsHoldT); c.fsHold = false;
@@ -519,19 +585,13 @@ export function createCalls(X) {
     const off = !(c.sOn && c.remoteSharing);
     try { if (c.svol) c.svol.mute(off); else if (c.saudio) c.saudio.muted = off; } catch {}
   }
-  async function startShare(doc) {
+  async function startShare(doc, terug) {   // terug: na herladen weer delen (zonder vraag en geluidje)
     const c = state.c; if (!c || c.status !== 'connected' || c.sharing) return;
     if (!c.vsender) return X.toast(_t('Scherm delen kan niet in dit gesprek. Bel opnieuw.'));
-    const mode = await askShareMode(doc); if (!mode || state.c !== c || c.sharing) return;
+    const mode = terug?.mode || await askShareMode(doc); if (!mode || state.c !== c || c.sharing) return;
     let ms;
     try {
-      const vid = { frameRate: profile(mode).fps };
-      try {
-        ms = await navigator.mediaDevices.getDisplayMedia({ video: vid, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, suppressLocalAudioPlayback: false, restrictOwnAudio: true }, systemAudio: 'include' });
-      } catch (e1) {
-        if (e1 && (e1.name === 'NotAllowedError' || e1.name === 'AbortError')) throw e1;
-        ms = await navigator.mediaDevices.getDisplayMedia({ video: vid, audio: false });   // deze browser kent geen geluid bij scherm delen
-      }
+      ms = await captureScreen(mode);
     } catch (e) {
       if (e && e.name !== 'NotAllowedError' && e.name !== 'AbortError') X.toast(_t('Scherm delen is niet gelukt.'));
       return;
@@ -546,10 +606,11 @@ export function createCalls(X) {
     } catch (e) { ms.getTracks().forEach(t => t.stop()); return X.toast(_t('Scherm delen is niet gelukt.')); }
     const at = ms.getAudioTracks()[0];
     if (at && c.asender) { try { await c.asender.replaceTrack(at); } catch {} }
-    if (!at) X.toast(noAudioNote());
+    if (!at) { if (!terug) X.toast(noAudioNote()); }
     else { try { const st = at.getSettings?.() || {}, ds = tr.getSettings?.().displaySurface; if (!ms.echoGuard && ds === 'monitor' && st.restrictOwnAudio === false) X.toast(_t('Deze browser kan het geluid van Infinitum niet uit je stream filteren: de ander hoort zichzelf mogelijk terug. Deel liever één tabblad of venster.')); } catch {} }
     c.screen = ms; c.sharing = true; c.shareMode = mode;
-    sfx('shareOn');   // v2.2.1
+    if (!stil(c)) sfx('shareOn');   // v2.2.1
+    balkWeg();
     tr.onended = () => { if (c === state.c) stopShare(); };   // de knop "Delen stoppen" van de browser zelf
     try { c.dc?.readyState === 'open' && c.dc.send('share:1'); } catch {}
     sendMode(c);
@@ -631,7 +692,7 @@ export function createCalls(X) {
     on = !!on;
     if (!!c.remoteCam === on) return;
     c.remoteCam = on;
-    if (c === state.c && c.status === 'connected' && !c.alone) sfx(on ? 'camOn' : 'camOff');   // v2.3.2: de ander zet zijn camera aan of uit
+    if (c === state.c && c.status === 'connected' && !c.alone && !stil(c)) sfx(on ? 'camOn' : 'camOff');   // v2.3.2: de ander zet zijn camera aan of uit
     if (on) camOf(c).play().catch(() => {});
     paintCard();
   }
@@ -650,7 +711,7 @@ export function createCalls(X) {
     c.cam = ms;
     myCamOf(c).srcObject = ms;
     tr.onended = () => { if (c === state.c && c.cam === ms) stopCam(); };   // camera losgekoppeld of door het systeem gestopt
-    sendCam(c); sfx(c.cam ? 'camOn' : 'camOff');   // v2.3.2
+    sendCam(c); if (!stil(c)) sfx(c.cam ? 'camOn' : 'camOff');   // v2.3.2
     paintCard();
   }
   function stopCam() {
@@ -746,7 +807,7 @@ export function createCalls(X) {
     const el = card.querySelector('.call-st'); if (!el) return;
     el.textContent = text || ({
       calling: _t('Bellen…'), ringing: _t('Gaat over…'), incoming: _t('Inkomende oproep'), connecting: _t('Verbinden…'),
-      lost: _t('Verbinding wordt hersteld…'), connected: '00:00', alone: _t('Alleen · {0} kan terugkomen', c.peer.name)
+      lost: _t('Verbinding wordt hersteld…'), connected: '00:00', alone: c.even ? _t('Verbinding wordt hersteld…') : _t('Alleen · {0} kan terugkomen', c.peer.name)
     }[st] || '');
     if (st === 'connected') paintTime();
   }
@@ -791,14 +852,15 @@ export function createCalls(X) {
   // gewoon venster (zie pip.js; v1.2.3: het "altijd bovenaan"-venster is weg). Op de pagina blijft een kleine kaart staan.
   const canPip = () => pip.supported();
   const host = () => pip.host();
-  async function openPip() {
+  async function openPip(plek) {   // plek: na herladen (zie terugZetten)
     const c = state.c; if (!c || pip.active()) return;
     try {
-      const ok = await pip.open(() => { if (state.c) { state.c.pipFs = false; paintCard(); } }, _t('Gesprek met {0}', c.peer.name));
+      const ok = await pip.open(() => { if (state.c) { state.c.pipFs = false; paintCard(); } }, _t('Gesprek met {0}', c.peer.name), plek);
       if (!ok) return;
       if (state.c !== c) { pip.close(); return; }
-      c.pipFs = false; paintCard();
+      if (!plek) c.pipFs = false; paintCard();
     } catch (e) {
+      if (plek) { c.pipFs = false; vraagBalk(h, _t('Je gesprek stond in een los venster.'), _t('Venster openen'), () => { if (state.c === c) openPip(); }); return; }
       if (e && e.name === 'Blocked') X.toast(window.infinitumDesktop ? _t('Een los venster kan pas met de nieuwste desktopapp. Werk de app bij en probeer het opnieuw.') : _t('Het venster werd tegengehouden. Sta pop-upvensters toe voor Infinitum en probeer het opnieuw.'));
       else if (e && e.name !== 'NotAllowedError' && e.name !== 'AbortError') X.toast(_t('Los venster openen is niet gelukt.'));
     }
@@ -818,7 +880,7 @@ export function createCalls(X) {
   };
 
   // volledig scherm (v0.31): echt waar het kan; op de telefoon (iPhone) en in het pop-outvenster een nep-volledig-scherm (zie fs.js)
-  function enterFs(c) {
+  function enterFs(c, terug) {
     try {
       if (pip.active()) {   // pop-outvenster: de stream vult het hele venster
         const v = card?.querySelector('.call-vid'); if (!v) return;
@@ -833,7 +895,7 @@ export function createCalls(X) {
         c.fsBox.append(h('button', { class: 'call-fs-x', type: 'button', html: IC.shrink, title: _t('Volledig scherm sluiten'), 'aria-label': _t('Volledig scherm sluiten'), onclick: () => exitFs(c.fsBox) }));
         document.body.append(c.fsBox);
       }
-      toggleFs(c.fsBox);
+      if (terug) { herstelFs(c.fsBox); paintCard(); } else toggleFs(c.fsBox);
     } catch {}
   }
   // in/uit fullscreen: de video en de kaart verhuizen mee (v2.3.2: weer uit volledig scherm = weer de stream groot de volgende keer)
@@ -873,7 +935,7 @@ export function createCalls(X) {
   // v2.0.2 pb144: het vak in de chat met degene met wie je belt (app.js zet het bovenin die DM, zie CALLS.refresh)
   const inlineHost = (c) => (c.chatId ? document.querySelector('#main .call-inline[data-call-host="' + CSS.escape(c.chatId) + '"]') : null);
   // v2.0.2 pb144: het balkje onderin de zijbalk (op de telefoon bovenaan): met wie je belt, dempen en ophangen (zie dock.js)
-  const dockSub = (c) => ({ calling: _t('Bellen…'), ringing: _t('Gaat over…'), connecting: _t('Verbinden…'), lost: _t('Verbinding herstellen…'), connected: _t('Gesprek'), alone: _t('Alleen in het gesprek') }[c.status] || _t('Gesprek'));
+  const dockSub = (c) => ({ calling: _t('Bellen…'), ringing: _t('Gaat over…'), connecting: _t('Verbinden…'), lost: _t('Verbinding herstellen…'), connected: _t('Gesprek'), alone: c.even ? _t('Verbinding herstellen…') : _t('Alleen in het gesprek') }[c.status] || _t('Gesprek'));
   function toggleMute() {
     const c = state.c; if (!c) return;
     c.muted = !c.muted; c.stream?.getAudioTracks().forEach(t => { t.enabled = !c.muted; });
@@ -1019,7 +1081,7 @@ export function createCalls(X) {
         return h('div', { class: 'cb-tile ' + cls + (cam ? ' cam-on' : '') }, av, h('b', { text: name }), sub);
       };
       // v2.2.1: zoals Discord: wie ophing staat er niet meer bij (komt die terug, dan staat die er weer)
-      const peerT = c.alone ? null : tile('peer', c.peer.uid, c.peer.name, X.musicBadge(c.peer.uid, 'inl'), 'call-av' + (c.spk ? ' speaking' : ''), camTile('peer'), 'peer');
+      const peerT = c.alone && !c.even ? null : tile('peer', c.peer.uid, c.peer.name, X.musicBadge(c.peer.uid, 'inl'), 'call-av' + (c.spk ? ' speaking' : ''), camTile('peer'), 'peer');
       // v2.2.1: ook bij jezelf staat wat je luistert
       const meT = tile('me', S.me?.uid, meName + _t(' (jij)'), h('span', { class: 'cb-sub' }, X.musicBadge(S.me?.uid, 'inl'), c.muted ? h('span', { class: 'cb-muted', html: IC.micOff, title: _t('Je microfoon staat uit') }) : null), 'cb-av' + (c.meSpk && !c.muted ? ' speaking' : ''), camTile('me'), 'me');
       const note = c.sharing ? h('small', { class: 'hint cb-note', text: _t('Je deelt je scherm met {0}.', c.peer.name) }) : null;
@@ -1073,7 +1135,7 @@ export function createCalls(X) {
     stopTone(); clearTimeout(ringTimer);
     if (c && (c.t0 || c.alone) && (c.status === 'connected' || c.status === 'alone' || c.status === 'lost')) sfx('leave');   // v2.2.1: jij hangt op, of het gesprek is voorbij
     if (c) {
-      clearInterval(c.tick); clearTimeout(c.fsHoldT); clearTimeout(c.lostT); clearTimeout(c.rT); clearInterval(c.pollT); clearTimeout(c.aloneT); clearTimeout(c.rjT); stopSpeaking(c);
+      clearInterval(c.tick); clearTimeout(c.fsHoldT); clearTimeout(c.evenT); balkWeg(); clearTimeout(c.lostT); clearTimeout(c.rT); clearInterval(c.pollT); clearTimeout(c.aloneT); clearTimeout(c.rjT); stopSpeaking(c);
       try { c.ac?.close(); } catch {} c.ac = null;
       c.unsub?.();
       try { c.fx ? c.fx.stop() : c.stream?.getTracks().forEach(t => t.stop()); } catch {}
@@ -1324,6 +1386,7 @@ export function createCalls(X) {
     },
     inCall: () => !!state.c,
     rejoin,   // pb135: Deelnemen in de chat
+    bewaar, herstel,   // herladen tijdens het gesprek
     inCallId: () => (state.c ? state.c.id : ''),
     // Sparks stap 4: zit je nu echt in een gesprek? (alleen als het verbonden is; de ander zit er dan ook)
     activity: () => (state.c && state.c.status === 'connected' ? { others: 1, muted: !!state.c.muted, deaf: false } : null)

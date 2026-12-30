@@ -1,4 +1,4 @@
-import { _t } from './i18n.js?v=1.0.100';
+import { _t } from './i18n.js?v=1.0.101';
 /* =====================  Spraakkanalen (v0.20)  =====================
    Meerdere mensen praten tegelijk in een spraakkanaal van een server. Het geluid gaat rechtstreeks tussen de toestellen
    (WebRTC, "mesh": iedereen heeft een verbinding met iedereen; daarom maximaal 8 deelnemers). Er wordt niets opgenomen of opgeslagen.
@@ -19,20 +19,21 @@ import { _t } from './i18n.js?v=1.0.100';
 import { db } from './firebase.js?v=1.0.19';
 import { ZM, zp, zvw, zvh, zrect, zsrect } from './zoom.js?v=1.2.21';   // v1.2.3: GUI-schaal
 import { BACKEND } from './db.js?v=1.0.33';
-import { createPip } from './pip.js?v=2.4.88';
-import { dockSet } from './dock.js?v=2.0.97';
-import { askShareMode, profile, tuneSender, retuneLive, describeSource, captureScreen, readActiveMode, applyModeBadge, noAudioNote, setMode, MODE_TEXT, MODE_SUB } from './share-quality.js?v=2.4.87';
-import { fsElement, isFs as isFsEl, toggleFs, exitAnyFs } from './fs.js?v=2.4.1';
-import { attachVolume, volumeSlider, useOutput } from './volume.js?v=1.3.91';
-import { guardShare } from './echo-guard.js?v=1.3.91';
-import { openMic, micHelp, listMics, loadFx, saveFx } from './audio-fx.js?v=1.3.91';
+import { createPip } from './pip.js?v=2.4.89';
+import { dockSet } from './dock.js?v=2.0.98';
+import { askShareMode, profile, tuneSender, retuneLive, describeSource, captureScreen, readActiveMode, applyModeBadge, noAudioNote, setMode, MODE_TEXT, MODE_SUB } from './share-quality.js?v=2.4.88';
+import { deelInfo, magVanzelf, vraagBalk, balkWeg } from './herlaad.js?v=1.0.0';
+import { fsElement, isFs as isFsEl, toggleFs, exitAnyFs, herstelFs } from './fs.js?v=2.4.2';
+import { attachVolume, volumeSlider, useOutput } from './volume.js?v=1.3.92';
+import { guardShare } from './echo-guard.js?v=1.3.92';
+import { openMic, micHelp, listMics, loadFx, saveFx } from './audio-fx.js?v=1.3.92';
 import { withArrow, closeArrowMenu } from './arrow-menu.js?v=2.4.3';   // v2.4.0: pijltjes naast microfoon, camera en stream
-import { djSupport, rekordboxOpen, djAppName, askDjStart, captureDjWindow, openDjSource, stereoSdp, tuneDjSender } from './dj.js?v=2.0.90';
+import { djSupport, rekordboxOpen, djAppName, askDjStart, captureDjWindow, openDjSource, stereoSdp, tuneDjSender } from './dj.js?v=2.0.91';
 import {
   collection, doc, setDoc, updateDoc, deleteDoc, getDocs, onSnapshot, query, where, serverTimestamp
 } from './db.js?v=1.0.33';
 import { sfx } from './sfx.js?v=2.4.4';   // v2.2.1
-import { CAM_IC, canCam, openCam, tuneCam, camVideo, showCam, camFsBtn, cornerBox, fillCorner, camMenuRows } from './camera.js?v=2.4.90';   // v2.3.1: camera (v2.3.2: groot, volledig scherm, hoekje)
+import { CAM_IC, canCam, openCam, tuneCam, camVideo, showCam, camFsBtn, cornerBox, fillCorner, camMenuRows } from './camera.js?v=2.4.91';   // v2.3.1: camera (v2.3.2: groot, volledig scherm, hoekje)
 
 const STALE_MS = 100000;       // geen hartslag zo lang = weg
 const BEAT_MS = 25000;         // hartslag (pb154: was 40 s; de server haalt je pas na 110 s zonder hartslag weg)
@@ -87,6 +88,8 @@ export function createVoice(X) {
   // v2.2.1: de tonen zelf staan nu in sfx.js (ook voor 1-op-1 gesprekken)
   const hearing = (c) => !!c && !c.deaf && c.status === 'connected';   // met geluid uit hoor je ook deze toontjes niet
 
+  const stil = (c) => Date.now() < (c.stilTot || 0);   // net herladen: geen geluidjes, je was niet weg
+
   /* ---------- wie zit er in welk kanaal ---------- */
   const people = (sid, cid) => {
     const m = state.roster.get(key(sid, cid)); if (!m) return [];
@@ -127,7 +130,7 @@ export function createVoice(X) {
     const first = !state.roster.has(k), me = S.me?.uid;
     state.roster.set(k, next);
     const cur = state.cur;
-    if (!first && cur && key(cur.sid, cur.cid) === k && hearing(cur)) {   // iemand anders weg of begonnen/gestopt met delen in jouw kanaal
+    if (!first && cur && key(cur.sid, cur.cid) === k && hearing(cur) && !stil(cur)) {   // iemand anders weg of begonnen/gestopt met delen in jouw kanaal
       // v0.34: het join-geluid komt pas als de verbinding met die persoon echt staat (zie onconnectionstatechange), niet al bij het document.
       // Het leave-geluid alleen voor wie we ook echt hoorden binnenkomen.
       let left = false, shareOn = false, shareOff = false;
@@ -272,6 +275,7 @@ export function createVoice(X) {
   /* ---------- deelnemen en verlaten ---------- */
   async function join(sid, cid, meta = {}) {
     if (!state.enabled) return X.toast(_t('Spraakkanalen staan op dit moment uit.'));
+    const terug = meta.terug || null;   // na herladen (zie herstel)
     const listen = !!meta.listen;   // pb180: een moderator luistert mee tijdens een inspectie (zonder microfoon, hooguit 15 minuten)
     if (!listen && X.tierAtLeast && !X.tierAtLeast('prime')) return X.askUpgrade?.('prime', _t('Meedoen aan een spraakkanaal'));
     if (!window.RTCPeerConnection) return X.toast(_t('Deze browser kan niet bellen.'));
@@ -284,8 +288,9 @@ export function createVoice(X) {
     const c = state.cur = {
       sid, cid, name: meta.name || 'spraak', sname: meta.sname || '', limit, peers: new Map(), retries: {}, nextTry: {}, sigStamp: 0, lastPoll: 0, polling: false, muted: false, deaf: false, wasMuted: false, sharing: false, screen: null, watching: null, nextTry: {}, sigStamp: 0, lastPoll: 0, polling: false,
       listen, listenUntil: listen ? +meta.until || 0 : 0,
-      srvMuted: false, status: 'joining', heard: new Set(), preset: new Set(others.map(p => p.uid)), selfHeard: false, lastBeat: Date.now(), box: h('div', { class: 'voice-audio', hidden: true }), levels: new Map(), speaking: new Set(), selfSeen: false
+      srvMuted: false, status: 'joining', heard: new Set(), preset: new Set(others.map(p => p.uid)), selfHeard: !!terug, lastBeat: Date.now(), box: h('div', { class: 'voice-audio', hidden: true }), levels: new Map(), speaking: new Set(), selfSeen: false
     };
+    if (terug) Object.assign(c, { terug, stilTot: Date.now() + 15000, muted: !!terug.muted, deaf: !!terug.deaf, wasMuted: !!terug.wasMuted, layout: terug.layout, watchTerug: terug.watching, hidden: new Set(terug.hidden || []), sOnTerug: new Set(terug.geluid || []), djOff: new Set(terug.djOff || []), pipFs: !!(terug.pip && terug.pipFs) });
     document.body.append(c.box);
     paintCard(); emit();
     try {
@@ -304,9 +309,9 @@ export function createVoice(X) {
       // v1.3.4: draait er een DJ-set, dan kom je binnen als publiek (microfoon uit)
       const djNow = people(sid, cid).find(p => p.dj && p.uid !== me);
       if (listen) c.muted = true;
-      else if (djNow) { c.muted = true; X.toast(_t('{0} draait een DJ-set. Je microfoon staat uit; zet hem aan als je iets wilt zeggen.', djNow.name)); }
+      else if (djNow && !terug) { c.muted = true; X.toast(_t('{0} draait een DJ-set. Je microfoon staat uit; zet hem aan als je iets wilt zeggen.', djNow.name)); }
       await setDoc(doc(presCol(sid, cid), me), listen ? { uid: me, name: _t('Moderator'), at: serverTimestamp(), muted: true, deaf: false, sharing: false, mod: true }
-        : { uid: me, name: myName(), at: serverTimestamp(), muted: c.muted, deaf: false, sharing: false });
+        : { uid: me, name: myName(), at: serverTimestamp(), muted: c.muted, deaf: !!c.deaf, sharing: false });
       if (listen && c.listenUntil) c.listenT = setTimeout(() => { if (state.cur === c) { leave(_t('Het meeluisteren is gestopt (na 15 minuten).')); X.onListenEnd?.(sid, cid); } }, Math.max(1000, c.listenUntil - Date.now()));
       if (state.cur !== c) { deleteDoc(doc(presCol(sid, cid), me)).catch(() => {}); return drop(c); }
       c.status = 'connected'; c.lastBeat = Date.now(); c.lastOk = Date.now(); refreshToken(c);
@@ -328,7 +333,8 @@ export function createVoice(X) {
       applyWatch(); paintCard(); emit(); reconcile();
       // v0.34: het join-geluid hoor je pas als je echt verbonden bent: met de eerste deelnemer die al in het kanaal zat zodra die verbinding staat (zie
       // peerConnected); zit er niemand, dan meteen nu (je bent dan al volledig verbonden).
-      if (!c.preset.size) { c.selfHeard = true; if (hearing(c)) sfx('join'); }
+      if (c.selfHeard) { /* na herladen: stil */ }
+      else if (!c.preset.size) { c.selfHeard = true; if (hearing(c)) sfx('join'); }
       else c.joinT = setTimeout(() => { if (state.cur === c && !c.selfHeard) { c.selfHeard = true; if (hearing(c)) sfx('join'); } }, CONNECT_MS + 1000);   // niemand verbond (bijv. achtergebleven deelnemers): toch één geluid
       try { navigator.wakeLock?.request('screen').then(w => { c.wake = w; }).catch(() => {}); } catch {}
     } catch (e) {
@@ -369,7 +375,7 @@ export function createVoice(X) {
     try { c.camFsBox?.remove(); c.camFsBox = null; c.camBox?.remove(); } catch {}   // v2.3.2
     if (c.dj) useOutput(null);
     try { c.dj?.stop(); } catch {} c.dj = null;
-    clearInterval(c.rbPoll);
+    clearInterval(c.rbPoll); balkWeg();
     try { c.ac?.close(); } catch {}
     try { c.box.remove(); } catch {}
     try { c.wake?.release?.(); } catch {}
@@ -443,7 +449,7 @@ export function createVoice(X) {
     if (c.heard.has(uid)) return;
     c.heard.add(uid);
     if (c.preset.has(uid)) { if (!c.selfHeard) { c.selfHeard = true; if (hearing(c)) sfx('join'); } }
-    else if (hearing(c)) sfx('join');
+    else if (hearing(c) && !stil(c)) sfx('join');
   }
   function dropPeer(c, uid) {
     const p = c.peers.get(uid); if (!p) return;
@@ -659,7 +665,7 @@ export function createVoice(X) {
     for (const p of c.peers.values()) if (p.csender) { try { await p.csender.replaceTrack(tr); } catch {} }
     tuneCams(c);
     tr.onended = () => { if (state.cur === c && c.cam === ms) stopCam(); };   // camera losgekoppeld of door het systeem gestopt
-    pushState(c); paintRooms(); paintCard(); sfx('camOn');   // v2.3.2
+    pushState(c); paintRooms(); paintCard(); if (!stil(c)) sfx('camOn');   // v2.3.2
     // wie een oudere versie heeft, krijgt je camera niet te zien
     const old = [...c.peers.values()].filter(p => p.connected && !p.csender).map(p => people(c.sid, c.cid).find(q => q.uid === p.uid)?.name).filter(Boolean);
     if (old.length) X.toast(old.join(', ') + (old.length === 1 ? _t(' heeft') : _t(' hebben')) + _t(' een oudere versie van Infinitum en ziet je camera niet (pagina verversen helpt).'));
@@ -711,7 +717,7 @@ export function createVoice(X) {
   }
   // v2.3.2: iemands camera op volledig scherm. Staan er streams, dan gaat het schermenblok op volledig scherm met de camera groot
   // en de stream klein in de hoek; anders alleen de camera (een eigen vlak, waar ook de zwevende kaart in komt, zie fsHost)
-  function camFs(c, uid, doc) {
+  function camFs(c, uid, doc, terug) {
     const d = doc || document, blkRoot = state.fs?.root;
     if (sharers(c).length && blkRoot?.isConnected && blkRoot.ownerDocument === d) {
       c.fsCamUid = uid; c.fsSwap = true;
@@ -731,7 +737,7 @@ export function createVoice(X) {
     c.camFsUid = uid;
     paintCamFs(c);
     if (c.camFsBox.parentNode !== d.body) d.body.append(c.camFsBox);
-    if (!isFsEl(c.camFsBox)) toggleFs(c.camFsBox);
+    if (!isFsEl(c.camFsBox)) { if (terug) herstelFs(c.camFsBox); else toggleFs(c.camFsBox); }
   }
   function paintCamFs(c) {
     const box = c.camFsBox; if (!box) return;
@@ -759,21 +765,15 @@ export function createVoice(X) {
     if (at && p.asender) { try { await p.asender.replaceTrack(at); } catch {} }
     tuneShare(c);
   }
-  async function startShare(doc) {
+  async function startShare(doc, terug) {   // terug: na herladen weer delen (zonder vraag)
     const c = state.cur; if (!c || c.status !== 'connected' || c.sharing) return;
     if (!canShare()) return X.toast(_t('Scherm delen kan niet in deze browser.'));
     if (c.dj) return X.toast(_t('Stop eerst je DJ-set om je scherm te delen.'));
-    const mode = await askShareMode(doc); if (!mode || state.cur !== c || c.sharing) return;
+    const mode = terug?.mode || await askShareMode(doc); if (!mode || state.cur !== c || c.sharing) return;
     c.shareMode = mode;
     let ms;
     try {
-      const vid = { frameRate: profile(mode).fps };
-      try {
-        ms = await navigator.mediaDevices.getDisplayMedia({ video: vid, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, suppressLocalAudioPlayback: false, restrictOwnAudio: true }, systemAudio: 'include' });
-      } catch (e1) {
-        if (e1 && (e1.name === 'NotAllowedError' || e1.name === 'AbortError')) throw e1;
-        ms = await navigator.mediaDevices.getDisplayMedia({ video: vid, audio: false });   // deze browser kent geen geluid bij scherm delen
-      }
+      ms = await captureScreen(mode);
     } catch (e) {
       if (e && e.name !== 'NotAllowedError' && e.name !== 'AbortError') X.toast(_t('Scherm delen is niet gelukt.'));
       return;
@@ -790,7 +790,8 @@ export function createVoice(X) {
       if (at && p.asender) { try { await p.asender.replaceTrack(at); } catch {} }
     }
     if (at) { try { const st = at.getSettings?.() || {}, ds = tr.getSettings?.().displaySurface; if (!ms.echoGuard && ds === 'monitor' && st.restrictOwnAudio === false) X.toast(_t('Deze browser kan het geluid van Infinitum niet uit je stream filteren: de anderen horen zichzelf mogelijk terug. Deel liever één tabblad of venster.')); } catch {} }
-    if (!at) X.toast(noAudioNote());
+    if (!at && !terug) X.toast(noAudioNote());
+    balkWeg();
     await tuneShare(c);   // eerst echt instellen, dan pas melden welke modus er aanstaat
     pushState(c); paintCard(); emit();
   }
@@ -869,6 +870,46 @@ export function createVoice(X) {
     try { c.screen?.getTracks().forEach(t => t.stop()); } catch {} c.screen = null;
     for (const p of c.peers.values()) { try { p.vsender?.replaceTrack(null); } catch {} try { p.asender?.replaceTrack(c.dj ? c.dj.track : null); } catch {} }   // v1.3.4: de muziek van je DJ-set loopt door
     pushState(c); paintCard(); emit();
+  }
+  /* ---------- herladen in een spraakkanaal (zie herlaad.js) ---------- */
+  function bewaar() {
+    const c = state.cur; if (!c || c.listen || c.closing || c.status !== 'connected' && !c.terug) return null;
+    const w = c.terug || {}, venster = pip.plek() || w.pip || null, fe = fsElement(), camFs_ = !!(c.camFsBox && isFsEl(c.camFsBox));
+    return { soort: 'spraak', sid: c.sid, cid: c.cid, naam: c.name, server: c.sname, limiet: c.limit, muted: !!c.muted, deaf: !!c.deaf, wasMuted: !!c.wasMuted, cam: !!(c.cam || w.cam), deel: (c.sharing && deelInfo(c.screen, c.shareMode)) || w.deel || null,
+      pip: venster, pipFs: !!(c.pipFs || (venster && w.pipFs)), fs: !!((fe && fe === state.fs?.root) || (w.fs && !w.camFs)), camFs: camFs_ ? c.camFsUid : w.camFs || null, fsCamUid: c.fsCamUid || null, fsSwap: !!c.fsSwap,
+      layout: c.layout || '', watching: c.watching || c.watchTerug || null, hidden: [...(c.hidden || [])], geluid: [...(c.sOn || []), ...(c.sOnTerug || [])], djOff: [...(c.djOff || [])], keek: !!(sharers(c).length || w.keek) };
+  }
+  /** na het herladen: terug in het kanaal; klaar() zodra het kanaal zelf weer onthouden wordt. Geeft terug of het lukte. */
+  async function herstel(w, ch, klaar) {
+    if (state.cur || !ch) return false;
+    const p = join(w.sid, w.cid, { ...ch, terug: w });   // de server kijkt zelf of je er nog in mag
+    if (state.cur) klaar?.();
+    await p;
+    const c = state.cur; if (!c || c.sid !== w.sid || c.cid !== w.cid || c.status !== 'connected') return false;
+    terugZetten(c);
+    return true;
+  }
+  const tot = (f, ms) => new Promise(r => { const t0 = Date.now(), iv = setInterval(() => { if (f() || Date.now() - t0 > ms) { clearInterval(iv); r(); } }, 100); });
+  async function terugZetten(c) {
+    const w = c.terug; if (!w) return;
+    const hier = () => state.cur === c;
+    const beeld = (async () => {
+      if (w.pip || w.fs || w.camFs) await tot(() => !hier() || (w.camFs ? camOfUid(c, w.camFs) : w.keek ? sharers(c).length : true), 9000);   // eerst het beeld, zodat het venster niet leeg flitst
+      if (!hier()) return;
+      if (w.pip && !pip.active()) { await openPip(w.pip); w.pip = null; }
+      else if (w.camFs && !pip.active() && camOfUid(c, w.camFs)) camFs(c, w.camFs, null, true);
+      else if (w.fs && !pip.active()) { c.fsCamUid = w.fsCamUid; await tot(() => !hier() || state.fs?.root?.isConnected, 1500); if (hier() && state.fs?.root?.isConnected) { herstelFs(state.fs.root); c.fsSwap = !!w.fsSwap; state.fs.redraw(); } }
+      w.fs = false; w.camFs = null;
+    })();
+    if (w.cam && !c.cam) { let mag = true; try { mag = (await navigator.permissions.query({ name: 'camera' })).state === 'granted'; } catch {} if (mag) await startCam(); w.cam = false; }
+    if (w.deel && hier() && !c.sharing) {
+      const deel = w.deel;
+      if (await magVanzelf(deel)) await startShare(null, deel);
+      if (hier() && !c.sharing) vraagBalk(h, _t('Je deelde je scherm. Wil je verdergaan?'), _t('Weer delen'), () => { if (hier() && !c.sharing) startShare(null, deel); });
+      w.deel = null;
+    }
+    await beeld;
+    c.terug = null;
   }
   const sharers = (c) => people(c.sid, c.cid).filter(p => p.sharing && p.uid !== S.me.uid && c.peers.get(p.uid)?.remoteVideo);
 
@@ -1035,13 +1076,14 @@ export function createVoice(X) {
     let corner = null, camMain = null;   // v2.3.2: het hoekje en het grote camerabeeld (alleen op volledig scherm)
     const draw = () => {
       const hid = c.hidden || (c.hidden = new Set());
-      for (const u of [...hid]) if (!list.some(p => p.uid === u)) hid.delete(u);
+      for (const u of [...hid]) if (!list.some(p => p.uid === u) && !stil(c)) hid.delete(u);
       const seen = c.sSeen || (c.sSeen = new Set());
       for (const u of [...seen]) if (!list.some(p => p.uid === u)) { seen.delete(u); sOnSet(c).delete(u); }
-      for (const p of list) if (!seen.has(p.uid)) { seen.add(p.uid); sOnSet(c).delete(p.uid); const q = c.peers.get(p.uid); if (q) shareAudio(c, q); }   // v0.34: het geluid van een nieuwe stream staat altijd eerst uit (gemute), je zet het zelf aan   // wie stopt met delen is weer zichtbaar als hij opnieuw deelt
+      for (const p of list) if (!seen.has(p.uid)) { seen.add(p.uid); if (stil(c) && c.sOnTerug?.delete(p.uid)) sOnSet(c).add(p.uid); else sOnSet(c).delete(p.uid); const q = c.peers.get(p.uid); if (q) shareAudio(c, q); }   // v0.34: het geluid van een nieuwe stream staat altijd eerst uit (gemute), je zet het zelf aan   // wie stopt met delen is weer zichtbaar als hij opnieuw deelt
       // pb135: wie (even) geen beeld heeft (verbinding valt weg en komt terug) laten we tijdelijk weg in plaats van te crashen of fullscreen te sluiten
       const all = list.filter(p => c.peers.get(p.uid)?.remoteVideo), shown = all.filter(p => !hid.has(p.uid)), hiddenL = all.filter(p => hid.has(p.uid));
       const multi = shown.length > 1, inFs = isFs();
+      if (c.watchTerug && shown.some(p => p.uid === c.watchTerug)) { c.watching = c.watchTerug; c.watchTerug = null; }   // na herladen: hetzelfde scherm groot
       if (shown.length && !shown.some(p => p.uid === c.watching)) c.watching = shown[0].uid;
       const focus = multi && c.layout === 'focus';
       for (const u of [...tiles.keys()]) if (!shown.some(p => p.uid === u)) tiles.delete(u);
@@ -1165,15 +1207,16 @@ export function createVoice(X) {
     if (!c) { closePip(); return; }
     if (key(c.sid, c.cid) !== popKey) fillPop();
   }
-  async function openPip() {
+  async function openPip(plek) {   // plek: na herladen (zie terugZetten)
     const c = state.cur; if (!c || pip.active()) return;
     try {
-      const ok = await pip.open(onPipClosed, c.name);
+      const ok = await pip.open(onPipClosed, c.name, plek);
       if (!ok) return;
       if (state.cur !== c) { pip.close(); return; }
-      c.pipFs = false;
+      if (!plek) c.pipFs = false;
       fillPop(); paintCard(); if (state.room?.el.isConnected) state.room.paint();
     } catch (e) {
+      if (plek) { c.pipFs = false; vraagBalk(h, _t('Je gesprek stond in een los venster.'), _t('Venster openen'), () => { if (state.cur === c) openPip(); }); return; }
       if (e && e.name === 'Blocked') X.toast(window.infinitumDesktop ? _t('Een los venster kan pas met de nieuwste desktopapp. Werk de app bij en probeer het opnieuw.') : _t('Het venster werd tegengehouden. Sta pop-upvensters toe voor Infinitum en probeer het opnieuw.'));
       else if (e && e.name !== 'NotAllowedError' && e.name !== 'AbortError') X.toast(_t('Los venster openen is niet gelukt.'));
     }
@@ -1415,6 +1458,7 @@ export function createVoice(X) {
   window.addEventListener('pagehide', () => { const c = state.cur; if (c && S.me) deleteDoc(doc(presCol(c.sid, c.cid), S.me.uid)).catch(() => {}); });
 
   return {
+    bewaar, herstel,   // herladen in een spraakkanaal
     join, leave, room, sideList, people, modMute, modKick,
     watch(list) { state.want = list || []; applyWatch(); },
     active: () => !!state.cur,

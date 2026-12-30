@@ -1,17 +1,44 @@
-import { _t } from './i18n.js?v=1.0.100';
+import { _t } from './i18n.js?v=1.0.101';
 /* =====================  Pop-out venster (v0.23, v1.2.3, v1.2.3)  =====================
    Zet het gesprek (bellen: call.js, spraakkanalen: voice.js) in een los venster, in de grote weergave (zoals op de pagina).
    v1.2.3: alleen nog een gewoon venster (window.open), in de browser en in de desktopapp. Sleep je naar je 2e scherm,
    maximaliseren kan; het blijft niet vanzelf bovenaan. (Het "altijd bovenaan"-venster is weg.)
    Het venster hoort bij dezelfde pagina (zelfde herkomst): de app bouwt de inhoud gewoon zelf en zet die in het venster.
    De achtergrond van de app (afbeelding + wazig glas) komt mee. */
-import { watchDoc } from './fs-idle.js?v=2.4.1';
+import { NAAM } from './herlaad.js?v=1.0.0';
+import { watchDoc } from './fs-idle.js?v=2.4.2';
 export const BIG = { w: 960, h: 640 };
 
 const coarseOnly = () => { try { return matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches; } catch { return false; } };
 
+/* Draait in het losse gespreksvenster zelf, dus los van de pagina. Herlaad je de pagina, dan blijft het venster staan waar het stond (2e scherm,
+   gemaximaliseerd, volledig scherm) en neemt de nieuwe pagina het over. Ging de pagina echt dicht, of komt er niemand terug, dan gaat het venster
+   vanzelf dicht. Wordt als tekst in het venster gezet: hier dus niets van de pagina gebruiken. */
+function wachter() {
+  const van = (() => { try { return window.opener.location.pathname; } catch { return ''; } })();
+  let t = 0, los = 0;
+  const dicht = () => { try { window.close(); } catch { /* al dicht */ } };
+  const kijk = () => {
+    const o = window.opener;
+    if (!o || o.closed) return dicht();   // de pagina is gesloten
+    if (!t) return;
+    try { if (o.location.pathname !== van && o.location.href !== 'about:blank') { if (++los > 2) dicht(); } else los = 0; } catch { dicht(); }   // naar een andere pagina gegaan
+  };
+  setInterval(kijk, 300);
+  /** de pagina gaat weg: even wachten op de nieuwe */
+  window.__infWacht = (tekst) => {
+    clearTimeout(t); t = setTimeout(dicht, 25000);
+    if (document.querySelector('.pop-wacht')) return;
+    const b = document.createElement('div'), s = document.createElement('span'); b.className = 'pop-wacht'; s.textContent = tekst; b.append(s); document.body.append(b);
+  };
+  /** de nieuwe pagina is er, maar het gesprek nog niet: iets langer wachten */
+  window.__infNog = () => { if (t) { clearTimeout(t); t = setTimeout(dicht, 40000); } };
+  /** overgenomen */
+  window.__infKlaar = () => { clearTimeout(t); t = 0; los = 0; };
+}
+
 export function createPip() {
-  let win = null, poll = 0;
+  let win = null, poll = 0, weg = null;   // weg = waar het venster stond toen de pagina verdween (wordt daarna nog bewaard)
   // een los venster heeft alleen zin op een computer (telefoon/tablet: geen vensters naast elkaar)
   const canWin = () => typeof window.open === 'function' && !coarseOnly() && innerWidth > 800;
   const supported = canWin;
@@ -35,6 +62,8 @@ export function createPip() {
     for (const a of ['data-theme', 'data-perf', 'data-bg']) { const v = document.documentElement.getAttribute(a); if (v) d.documentElement.setAttribute(a, v); }
     d.documentElement.classList.add('pop-doc');
     d.title = title || _t('Infinitum');
+    // het venster let zelf op of de pagina er nog is (wachter): bij herladen blijft het staan en neemt de nieuwe pagina het over
+    if (!w.__infWacht && !d.querySelector('script[data-wacht]')) { const s = d.createElement('script'); s.dataset.wacht = '1'; s.textContent = '(' + wachter + ')()'; d.head.append(s); }
     d.body.replaceChildren();
     // geen vaste kleur over de achtergrond heen: de stijlen van de app zetten de afbeelding (body::after) zelf neer
     const cs = getComputedStyle(document.body);
@@ -43,18 +72,23 @@ export function createPip() {
   }
 
   // opent het venster (alleen aanroepen vanuit een klik); onClosed wordt aangeroepen als het venster weer dicht is (ook door de gebruiker)
-  async function open(onClosed, title) {
+  // plek (na herladen): het venster dat bleef staan overnemen, of anders een nieuw venster op dezelfde plek
+  async function open(onClosed, title, plek) {
     if (active() || !canWin()) return false;
-    const left = Math.round((screen.availLeft || 0) + Math.max(0, (screen.availWidth - BIG.w) / 2)), top = Math.round((screen.availTop || 0) + Math.max(0, (screen.availHeight - BIG.h) / 2));
-    const w = window.open('about:blank', 'infinitum-win', _t('popup=yes,width={0},height={1},left={2},top={3}', BIG.w, BIG.h, left, top));
+    const num = (v, a, b, z) => (Number.isFinite(+v) ? Math.round(Math.max(a, Math.min(b, +v))) : z), W = plek ? num(plek.w, 300, 9000, BIG.w) : BIG.w, H = plek ? num(plek.h, 200, 9000, BIG.h) : BIG.h;
+    const left = plek ? num(plek.x, -20000, 20000, 0) : Math.round((screen.availLeft || 0) + Math.max(0, (screen.availWidth - BIG.w) / 2)), top = plek ? num(plek.y, -20000, 20000, 0) : Math.round((screen.availTop || 0) + Math.max(0, (screen.availHeight - BIG.h) / 2));
+    const w = (plek && neem()) || window.open('about:blank', NAAM, _t('popup=yes,width={0},height={1},left={2},top={3}', W, H, left, top));
     if (!w) { const e = new Error(_t('Het venster kon niet geopend worden.')); e.name = _t('Blocked'); throw e; }
     win = w;
+    try { w.__infKlaar?.(); } catch { /* een nieuw venster */ }
+    weg = null;
     const d = copyStyles(w, title);
+    if (plek) setTimeout(() => { if (win === w && !w.closed && !d.querySelector('.pfs')) d.documentElement.classList.remove('has-pfs'); }, 9000);   // de stream kwam niet terug: niet op een leeg volledig scherm blijven hangen
     watchDoc(d);   // volledig scherm in het venster: na 3 s verdwijnen de knopjes
     // de desktopapp maakt van het nep-volledig-scherm in het venster een echt volledig scherm (zie desktop/main.js)
     if (window.infinitumDesktop?.pipFullscreen) {
       try {
-        let was = false;
+        let was = d.documentElement.classList.contains('has-pfs');   // na herladen kan het al op volledig scherm staan
         new MutationObserver(() => { const on = w.document.documentElement.classList.contains('has-pfs'); if (on !== was) { was = on; window.infinitumDesktop.pipFullscreen(on); } })
           .observe(w.document.documentElement, { attributes: true, attributeFilter: ['class'] });
       } catch {}
@@ -64,10 +98,13 @@ export function createPip() {
     clearInterval(poll); poll = setInterval(() => { if (w.closed) gone(); }, 700);   // een gewoon venster meldt sluiten niet altijd
     return true;
   }
+  /** het venster van voor het herladen, of null */
+  function neem() { try { const v = window.open('', NAAM); return v && v !== window && !v.closed ? v : null; } catch { return null; } }
+  const plek = () => { try { return active() ? { x: win.screenX, y: win.screenY, w: win.innerWidth, h: win.innerHeight } : weg; } catch { return null; } };
   function close() { const w = win; win = null; clearInterval(poll); try { w?.close(); } catch {} }
-  // de pagina gaat dicht of herladen: het losse venster ook (anders blijft er een leeg venster staan)
-  window.addEventListener('pagehide', () => { if (active()) close(); });
+  // de pagina gaat weg: het losse venster wacht even op de nieuwe pagina (herladen) en gaat anders zelf dicht (zie wachter)
+  window.addEventListener('pagehide', () => { if (!active()) return; weg = plek(); try { if (win.__infWacht) { win.__infWacht(_t('Even opnieuw verbinden…')); win = null; clearInterval(poll); return; } } catch { /* dan sluiten */ } close(); });
   function focus() { try { win?.focus(); } catch {} }
 
-  return { supported, canWin, active, host, open, close, focus, doc: () => (active() ? win.document : null) };
+  return { supported, canWin, active, host, open, close, focus, plek, doc: () => (active() ? win.document : null) };
 }
