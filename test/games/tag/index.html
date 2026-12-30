@@ -20,14 +20,14 @@
       var s = JSON.parse(localStorage.getItem('infinitum-settings') || '{}'), t = s.theme || 'dark';
       document.documentElement.dataset.theme = t === 'system' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : t === 'light' ? 'light' : 'dark';
       var tl = localStorage.getItem('infinitum-lang'); if (!tl && !/^nl/i.test(navigator.language || 'nl')) { tl = 'en'; localStorage.setItem('infinitum-lang', 'en'); }
-      if (tl === 'en' || tl === 'eend') { document.documentElement.lang = tl === 'en' ? 'en' : 'x-eend'; document.write('<script src="../../js/lang/en.js?v=1.0.105"><\/script>' + (tl === 'eend' ? '<script src="../../js/lang/eends.js?v=1.0.83"><\/script>' : '')); }
+      if (tl === 'en' || tl === 'eend') { document.documentElement.lang = tl === 'en' ? 'en' : 'x-eend'; document.write('<script src="../../js/lang/en.js?v=1.0.106"><\/script>' + (tl === 'eend' ? '<script src="../../js/lang/eends.js?v=1.0.84"><\/script>' : '')); }
     } catch (e) {}
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="tag.css?v=1.0.5">
-  <script type="module" src="../../js/tag.js?v=1.0.12"></script>
+  <script type="module" src="../../js/tag.js?v=1.0.13"></script>
 </head>
 <body>
   <div id="tag"></div>
