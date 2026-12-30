@@ -167,8 +167,7 @@ const DEK = {   // elke plek
   },
   vuurwerk() {
     const g0 = x.createLinearGradient(0, 0, 0, y); g0.addColorStop(0, css(kl)); g0.addColorStop(1, css(c2)); x.fillStyle = g0; x.fillRect(0, 0, W, H); if (!licht) for (let i = 0; i < W * H / 12000; i++) rond(R() * W, R() * y * .8, .6 + R() * 1.2, W_, .5);
-    const K = [zon, mix(zon, W_, licht ? .25 : .55), mix(kl, licht ? c1 : W_, licht ? .25 : .45), mix(c2, licht ? c1 : W_, .4)], knal = (a, b, r, c, d, v) => { gloed(a, b, r * 1.3, c, licht ? .4 : .5); for (let i = 0; i < v; i++) { const g = i / v * TAU + .1, l = r * (i % 2 ? 1 : .72), p = [Math.cos(g), Math.sin(g)]; lijn([[a + p[0] * l * .24, b + p[1] * l * .24], [a + p[0] * l * .86, b + p[1] * l * .86 + l * .03]], S * .016, i % 2 ? c : d, .95); rond(a + p[0] * l, b + p[1] * l + l * .05, S * (i % 2 ? .02 : .014), i % 2 ? c : d); } rond(a, b, S * .025, d); };
-    knal(kant(1.05), y - S * 1.12, S * .58, K[0], K[1], 24); knal(kant(2.05), y - S * .78, S * .36, K[2], K[1], 18); knal(kant(-.75, -.75), y - S * 1.3, S * .42, K[3], K[0], 20); knal(kant(3.1), y - S * 1.2, S * .5, K[1], K[2], 22); knal(kant(-1.9, -1.9), y - S * .9, S * .4, K[0], K[2], 18); knal(kant(4.3), y - S * .8, S * .4, K[3], K[1], 18); for (const [d, h] of [[1.55, 1.5], [.35, 1.62], [2.6, 1.72]]) { const a = kant(d), P = []; for (let i = 0; i <= 12; i++) P.push([a + Math.sin(i * .5) * S * .02, y - S * h * i / 12]); x.setLineDash([S * .02, S * .035]); lijn(P, S * .012, K[1], .7); x.setLineDash([]); rond(P[12][0], P[12][1], S * .022, K[1]); }
+    show(y - S * .05, knalkleur(), [[1.1, 1.02, .58, 'chrysant', 0], [2.2, .84, .42, 'pioen', 3], [-.85, 1.12, .48, 'wilg', 0], [3.3, 1.14, .54, 'wilg', 1], [1.75, 1.45, .32, 'pioen', 2], [-1.95, .86, .42, 'pioen', 2], [4.4, .82, .44, 'chrysant', 3]]);
     gloed(X, y - S * .45, S * 1.05, mix(c2, W_, .5), licht ? .8 : .5); for (const [k, h] of [[.74, .78], [.5, .5]]) for (let a = -4; a < W;) { const w = S * (.13 + R() * .16), e = S * h * (.4 + R() * .75) * (Math.abs(a + w / 2 - X) < S * .55 ? .55 : 1), c = L(k); vul(c); x.fillRect(a, y - e, w + 1, e + 4); if (R() < .25) lijn([[a + w / 2, y - e], [a + w / 2, y - e - S * .12]], S * .012, c); vul(licht ? mix(c2, W_, .7) : [255, 214, 140], licht ? .6 : .75); for (let v = y - e + S * .05; v < y - S * .05; v += S * .075) for (let u = a + S * .025; u < a + w - S * .03; u += S * .05) if (R() < .42) x.fillRect(u, v, S * .02, S * .032); a += w; }
     const f = plat(.02); grond(f, .36); pol(f, mix(kl2, c1, .5), .05);
   },
@@ -257,15 +256,40 @@ const DEK = {   // elke plek
   },
   kade() {   // vuurwerk boven de stad, met de weerspiegeling in het water
     const h = y - S * .2, g0 = x.createLinearGradient(0, 0, 0, h); g0.addColorStop(0, css(kl)); g0.addColorStop(1, css(c2)); x.fillStyle = g0; x.fillRect(0, 0, W, H); if (!licht) for (let i = 0; i < W * H / 12000; i++) rond(R() * W, R() * h * .8, .6 + R() * 1.2, W_, .5);
-    const K = [zon, mix(zon, W_, licht ? .2 : .55), mix(kl, licht ? c1 : W_, licht ? .3 : .45), mix(c2, licht ? zon : W_, .5)], P = [[kant(1.15), h - S * 1.0, .6, 0], [kant(2.35), h - S * .84, .44, 2], [kant(-.8, -.8), h - S * 1.16, .44, 3], [kant(3.45), h - S * 1.12, .54, 1], [kant(-1.95, -1.95), h - S * .8, .4, 0], [kant(4.7), h - S * .8, .46, 3]];
-    const knal = (a, b, r, i) => { gloed(a, b, r * 1.5, K[i], licht ? .35 : .45); const m = 26; for (let k = 0; k < m; k++) { const g = k / m * TAU + .05, l = r * [1, .74, .9, .6][k % 4], c = K[k % 2 ? i : 1], Q = []; for (let u = 0; u <= 6; u++) { const t = .22 + u / 6 * .78; Q.push([a + Math.cos(g) * l * t, b + Math.sin(g) * l * t + l * .16 * t * t]); } for (let u = 0; u < 6; u++) lijn([Q[u], Q[u + 1]], S * (.007 + u * .0022), c, .35 + u * .11); rond(Q[6][0], Q[6][1], S * .017, c); } rond(a, b, S * .02, W_, .9); };
-    for (const [a, b, r, i] of P) knal(a, b, r * S, i); gloed(X, h - S * .35, S * 1.1, mix(c2, W_, .5), licht ? .8 : .45);
+    const K = knalkleur(), P = show(h, K, [[1.15, 1, .58, 'chrysant', 1], [2.35, .88, .46, 'wilg', 0], [-.8, 1.12, .46, 'pioen', 2], [3.45, 1.08, .54, 'pioen', 3], [1.8, 1.42, .3, 'ring', 4], [-1.95, .8, .4, 'wilg', 0], [4.7, .8, .46, 'chrysant', 3]]); gloed(X, h - S * .35, S * 1.1, mix(c2, W_, .5), licht ? .8 : .45);
     const tor = (a, w, e, c, i) => { vul(c); x.fillRect(a, h - e, w + 1, e + 3); if (i === 1) poly([[a, h - e], [a + w / 2, h - e - w * .8], [a + w, h - e]], c); if (i === 2) { x.fillRect(a + w * .2, h - e - S * .06, w * .6, S * .07); lijn([[a + w / 2, h - e], [a + w / 2, h - e - S * .2]], S * .014, c); } if (i === 3) { x.beginPath(); x.arc(a + w / 2, h - e, w / 2, Math.PI, 0); x.fill(); lijn([[a + w / 2, h - e - w * .4], [a + w / 2, h - e - w * .85]], S * .012, c); } };
     for (const [k, q] of [[.76, .72], [.5, .46]]) for (let a = -S * .1; a < W;) { const w = S * (.12 + R() * .14), e = S * q * (.45 + R() * .75) * (Math.abs(a + w / 2 - X) < S * .55 ? .6 : 1), c = L(k); tor(a, w, e, c, R() * 5 | 0); vul(licht ? mix(c2, W_, .7) : [255, 214, 140], licht ? .55 : .8); for (let v = h - e + S * .045; v < h - S * .04; v += S * .062) for (let u = a + S * .022; u < a + w - S * .03; u += S * .044) if (R() < .4) x.fillRect(u, v, S * .017, S * .026); a += w + (R() < .2 ? S * .05 : 0); }
     const g = x.createLinearGradient(0, h, 0, Math.min(H, h + S * 1.7)); g.addColorStop(0, css(mix(c2, c1, licht ? .26 : .4))); g.addColorStop(.4, css(mix(kl, kl2, .5))); g.addColorStop(1, css(kl2)); x.fillStyle = g; x.fillRect(0, h, W, H);
-    for (const [a, b, r, i] of P) for (let k = 0; k < 24; k++) { const t = k / 24, w = S * r * (.75 - t * .3) * (.4 + R() * .8); vul(K[k % 3 ? i : 1], (licht ? .5 : .42) * (1 - t)); x.beginPath(); x.ellipse(a + (R() - .5) * S * r * .7, h + S * (.05 + t * 1.25), w * .5, S * .011, 0, 0, TAU); x.fill(); } for (let i = 0; i < 60 * W / 720; i++) { const t = R(); vul(licht ? W_ : [255, 214, 140], (1 - t) * .4); x.fillRect(R() * W, h + S * (.02 + t * .5), S * (.03 + R() * .1), Math.max(1, S * .008)); }
+    for (const [a, , r, c] of P) for (let k = 0; k < 24; k++) { const t = k / 24, w = r * (.6 - t * .3) * (.4 + R() * .8); vul(k % 3 ? c : K[1], (licht ? .5 : .42) * (1 - t)); x.beginPath(); x.ellipse(a + (R() - .5) * r * .7, h + S * (.05 + t * 1.25), w * .5, S * .008, 0, 0, TAU); x.fill(); } for (let i = 0; i < 60 * W / 720; i++) { const t = R(); vul(licht ? W_ : [255, 214, 140], (1 - t) * .4); x.fillRect(R() * W, h + S * (.02 + t * .5), S * (.03 + R() * .1), Math.max(1, S * .008)); }
     const st = mix(kl2, c1, licht ? .5 : .62), k = X > W * .5 ? 1 : -1, u0 = X - k * S * 1.75, u1 = X + k * S * 1.05; poly([[u0, y - S * .015], [u1, y - S * .015], [u1 + k * S * .14, y + S * .1], [u0 - k * S * .14, y + S * .1]], mix(st, W_, licht ? .28 : .12)); poly([[u0 - k * S * .14, y + S * .1], [u1 + k * S * .14, y + S * .1], [u1 + k * S * .14, y + S * .17], [u0 - k * S * .14, y + S * .17]], st); for (const d of [-1.72, -.95, -.2, .5, 1.05]) { vul(mix(st, c1, .4)); x.fillRect(X + d * k * S - S * .03, y + S * .17, S * .06, S * .2); } for (let i = 0; i <= 20; i++) { const a = u0 + (u1 - u0) * i / 20, b = u0 - k * S * .14 + (u1 - u0 + k * S * .28) * i / 20; lijn([[a, y - S * .012], [b, y + S * .098]], Math.max(1, S * .007), st, .8); }
   },
+/* pb405: vuurwerk */
+  vuurstad() {   // de grote vuurwerkshow boven een stad, gezien vanaf een dakterras
+    const h = y, K = knalkleur(); avondlucht(h); sterren(h);
+    show(h, K, [[1.15, 1.02, .62, 'wilg', 0], [2.5, .86, .5, 'pioen', 1], [-.95, 1.2, .5, 'pioen', 2], [3.75, 1.14, .6, 'chrysant', 3], [1.85, 1.5, .34, 'ring', 4], [-2, .84, .46, 'chrysant', 1], [4.9, .8, .44, 'wilg', 0], [.1, 1.5, .3, 'ring', 3]]);
+    skyline(h, [[.8, .9, .16], [.56, .64, .3], [.3, .38, .5]], K);
+    // het dakterras: rand, balustrade met lampjes, en mensen die kijken
+    const d = mix(kl2, c1, .55); for (let i = 0; i < 9 * W / S / 2.5; i++) { const a = weer(1.05), q = S * (.07 + R() * .025); mens2(a, y + S * .01, q * 2.6, d, R() < .3 ? K[0] : null); }
+    const g = x.createLinearGradient(0, y, 0, Math.min(H, y + S)); g.addColorStop(0, css(mix(d, c2, .16))); g.addColorStop(.08, css(d)); g.addColorStop(1, css(kl2)); x.fillStyle = g; x.fillRect(0, y, W, H); vul(mix(c2, K[0], .35), .55); x.fillRect(0, y, W, Math.max(1, S * .008));
+    lampjes(y - S * .33, K);
+  },
+  vuurbrug() {   // vuurwerk boven een hangbrug over de rivier, met een waterval van vonken
+    const h = y - S * .3, K = knalkleur(); avondlucht(h); sterren(h);
+    const P = show(h, K, [[1.25, .95, .56, 'chrysant', 0], [2.6, .92, .46, 'wilg', 1], [-1, 1.08, .52, 'wilg', 0], [3.9, 1.02, .56, 'pioen', 2], [2, 1.42, .32, 'ring', 4], [-2.2, .82, .42, 'pioen', 3], [.15, 1.4, .3, 'pioen', 1], [5, .8, .44, 'chrysant', 3]]);
+    skyline(h, [[.8, .5, .14], [.58, .32, .3]], K);
+    // water
+    const g = x.createLinearGradient(0, h, 0, Math.min(H, h + S * 1.4)); g.addColorStop(0, css(mix(c2, c1, .3))); g.addColorStop(.35, css(mix(kl, c1, .25))); g.addColorStop(1, css(kl2)); x.fillStyle = g; x.fillRect(0, h, W, H);
+    x.globalCompositeOperation = 'lighter'; for (const [a, , r, c] of P) for (let k = 0; k < 34; k++) { const q = k / 34; vul(c, .34 * (1 - q) * (.5 + R() * .5)); x.beginPath(); x.ellipse(a + (R() - .5) * r * (1.1 - q * .5), h + S * (.02 + q * .62), r * (.12 + R() * .3) * (1 - q * .4), Math.max(.7, S * .006), 0, 0, TAU); x.fill(); } x.globalCompositeOperation = 'source-over';
+    // de brug: twee torens, kabels, wegdek, en vonken die eraf vallen
+    const br = L(.1), dek = h - S * .1, m = X > W * .5 ? X - S * .55 : X + S * .55, A = [m - S * 1.25, m + S * 1.25], top = dek - S * .78, kab = (a) => { const q = (a - m) / (S * 1.25); return Math.abs(q) <= 1 ? dek - S * .06 - (dek - S * .06 - top) * q * q : top + (dek - top) * Math.min(1, (Math.abs(q) - 1) / .95); };
+    x.globalCompositeOperation = 'lighter'; for (let i = 0; i < 190; i++) { const a = m + (R() * 2 - 1) * S * 1.2, l = (h - dek) * (.7 + R() * 1.1), u = R() * S * .02; const gg = x.createLinearGradient(0, dek, 0, dek + l); gg.addColorStop(0, css(mix(K[0], W_, .5), .5)); gg.addColorStop(1, css(K[0], 0)); x.strokeStyle = gg; x.lineWidth = Math.max(.6, S * .005); x.beginPath(); x.moveTo(a, dek); x.lineTo(a + u, dek + l); x.stroke(); } gloed(m, dek + S * .06, S * 1.3, K[0], .16); x.globalCompositeOperation = 'source-over';
+    for (let a = m - S * 2.4; a < m + S * 2.4; a += S * .075) lijn([[a, Math.min(dek, kab(a))], [a, dek]], Math.max(.6, S * .0045), br, .9); for (const k of [0, S * .02]) { const Q = []; for (let a = m - S * 2.45; a <= m + S * 2.45; a += S * .05) Q.push([a, Math.min(dek, kab(a) + k)]); lijn(Q, S * (k ? .006 : .014), br); }
+    vul(br); x.fillRect(0, dek, W, S * .045); for (const a of A) { poly([[a - S * .06, h + S * .06], [a - S * .04, top - S * .03], [a - S * .018, top - S * .03], [a - S * .03, h + S * .06]], br); poly([[a + S * .06, h + S * .06], [a + S * .04, top - S * .03], [a + S * .018, top - S * .03], [a + S * .03, h + S * .06]], br); for (const v of [.04, .3, .56]) x.fillRect(a - S * .045, top + S * v, S * .09, S * .025); x.fillRect(a - S * .12, h + S * .02, S * .24, S * .05); rond(a, top - S * .05, S * .012, K[1]); }
+    for (let a = m % (S * .15); a < W; a += S * .15) { gloed(a, dek - S * .012, S * .045, [255, 220, 150], .5); rond(a, dek - S * .012, S * .007, [255, 238, 200]); }
+    // de kade met een muurtje
+    const d = mix(kl2, c1, .55), q = x.createLinearGradient(0, y - S * .03, 0, Math.min(H, y + S)); q.addColorStop(0, css(mix(d, c2, .2))); q.addColorStop(.1, css(d)); q.addColorStop(1, css(kl2)); for (let i = 0; i < 7 * W / S / 2.5; i++) mens2(weer(1.05), y + S * .01, S * (.17 + R() * .06), d, R() < .35 ? K[0] : null); x.fillStyle = q; x.fillRect(0, y - S * .03, W, H); vul(mix(c2, K[0], .35), .5); x.fillRect(0, y - S * .03, W, Math.max(1, S * .008));
+  },
+/* einde pb405 */
   /* zonder grond: posters */
   middernacht() {   // een grote wijzerplaat op twaalf uur
     x.fillStyle = css(kl); x.fillRect(0, 0, W, H); const b = y - S * .5, m = 32, l = Math.hypot(W, H); for (let i = 0; i < m; i += 2) { const g = i / m * TAU; poly([[X, b], [X + Math.cos(g) * l, b + Math.sin(g) * l], [X + Math.cos(g + TAU / m) * l, b + Math.sin(g + TAU / m) * l]], c2, licht ? .5 : .42); } gloed(X, b, S * 2.1, mix(c2, W_, .4), .55);
@@ -335,6 +359,47 @@ const DEK = {   // elke plek
 };
 function onder(k = 1) { const g = x.createLinearGradient(0, y + S * .25, 0, Math.min(H, y + S * 1.6)); g.addColorStop(0, css(kl2, 0)); g.addColorStop(1, css(kl2, .82 * k)); x.fillStyle = g; x.fillRect(0, y + S * .2, W, H); }   // onder de tekst wordt een poster rustiger
 function asfalt(b = 0) { const t = mix(kl2, c1, licht ? .42 : .3), g = x.createLinearGradient(0, y, 0, Math.min(H, y + Math.max(S * 1.3, H * .32))); g.addColorStop(0, css(t)); g.addColorStop(.3, css(mix(t, kl2, .35))); g.addColorStop(1, css(kl2)); x.fillStyle = g; x.fillRect(0, y + b, W, H); for (let a = X % (S * .62) - S * .62; a < W; a += S * .62) { vul(mix(c2, W_, .6), .8); x.fillRect(a, y + S * .2, S * .34, S * .028); } }
+/* pb405: vuurwerk dat op vuurwerk lijkt: dunne sporen die gloeien en naar beneden buigen, met rook die oplicht */
+const knalkleur = () => [mix(zon, [255, 196, 90], .25), mix(zon, W_, .72), mix(zon, [255, 84, 120], .72), mix(c2, [96, 170, 255], .7), mix(zon, [120, 255, 200], .62)];
+const avondlucht = (h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, css(kl)); g.addColorStop(.55, css(mix(kl, c2, .5))); g.addColorStop(1, css(mix(c2, zon, licht ? .1 : .16))); x.fillStyle = g; x.fillRect(0, 0, W, H); };
+const sterren = (h) => { if (!licht) for (let i = 0; i < W * H / 11000; i++) { const b = R() * h * .75; rond(R() * W, b, .5 + R() * 1.1, W_, (.15 + R() * .5) * (1 - b / h)); } };
+function knal(a, b, r, soort, k, wit) {   // één vuurpijl die openbarst
+  gloed(a, b, r * 1.75, k, soort === 'ring' ? .16 : licht ? .22 : .32); if (!licht) x.globalCompositeOperation = 'lighter';
+  const wilg = soort === 'wilg', ring = soort === 'ring', m = ring ? 26 : wilg ? 34 : soort === 'pioen' ? 46 : 58, zak = r * (wilg ? .5 : .14);
+  for (let i = 0; i < m; i++) {
+    const g = i / m * TAU + R() * .09, z = ring ? 1 : wilg ? .55 + R() * .45 : [1, .8, .55][i % 3] * (.92 + R() * .12), van = ring ? .72 : soort === 'pioen' ? .5 : .1, c = i % 3 === 2 ? wit : k, n0 = 9, Q = [];
+    for (let u = 0; u <= n0; u++) { const t = van + (1 - van) * u / n0; Q.push([a + Math.cos(g) * r * z * t * (wilg ? .86 : 1), b + Math.sin(g) * r * z * t * (wilg ? .7 : 1) + zak * t * t]); }
+    for (let u = 0; u < n0; u++) lijn([Q[u], Q[u + 1]], Math.max(.6, r * (.004 + u * .0011)), c, (licht ? .5 : .16) + u / n0 * (licht ? .5 : .62));
+    const [p, q] = Q[n0]; if (!wilg || i % 2) { if (r > 26) gloed(p, q, r * .07, c, .55); rond(p, q, Math.max(.8, r * (ring ? .02 : .015)), mix(c, W_, .55), .95); }
+    if (wilg) for (let u = 0; u < 4; u++) rond(p + (R() - .5) * r * .04, q + r * R() * .16, Math.max(.5, r * .006), c, .7);
+  }
+  if (!ring) { gloed(a, b, r * .34, wit, .6); rond(a, b, Math.max(1, r * .02), W_, .9); } x.globalCompositeOperation = 'source-over';
+}
+// rook, pijlen en knallen; d = afstand van het figuur, k = hoogte boven de horizon. Alles blijft in beeld en uit het midden van het figuur
+function show(h, K, L0) {
+  const uit = [], v = R() * 5 | 0; for (const [d0, k, r0, s, i] of L0) { const d = d0 + (R() - .5) * .3, a = X > W * .5 ? X - S * d : X + S * d, r = S * r0 * (.85 + R() * .32), b = Math.max(r * .82, h - S * (k + (R() - .5) * .16)); if (a < -r * .6 || a > W + r * .6) continue; uit.push([a, b, r, K[s === 'wilg' ? i : (i + v) % 5], s]); }
+  for (const [a, b, r, c] of uit) for (let i = 0; i < 3; i++) { x.save(); x.translate(a + (R() - .5) * r, b + r * (.25 + R() * .5)); x.scale(1.9, .75); gloed(0, 0, r * (.6 + R() * .4), mix(c2, c, .45), licht ? .16 : .15); x.restore(); }
+  uit.forEach(([a, b, r, c, s], i) => { if (i % 2 === 0) { const P = []; for (let u = 0; u <= 10; u++) P.push([a + Math.sin(u * .5 + i) * r * .03, h - (h - b) * u / 10]); for (let u = 0; u < 9; u++) lijn([P[u], P[u + 1]], Math.max(.6, S * .005), mix(c, W_, .4), .04 + u * .035); } knal(a, b, r, s, c, K[1]); });
+  return uit;
+}
+// lagen van gebouwen [kleur, hoogte, kans op licht], achteraan het lichtst; de kant naar het vuurwerk vangt licht
+function skyline(h, lagen, K) {
+  gloed(X, h - S * .1, S * 1.5, mix(c2, K[0], .4), licht ? .3 : .42);
+  for (const [k, hh, kans] of lagen) { const c = L(k), rand = mix(c, K[0], .3), raam = licht ? mix(c2, W_, .75) : [255, 212, 138];
+    for (let a = -S * R() * .2; a < W;) { const hoog = R() < .16, w = S * (hoog ? .1 + R() * .05 : .13 + R() * .13), e = S * hh * (hoog ? 1.05 + R() * .35 : .42 + R() * .5) * (Math.abs(a + w / 2 - X) < S * .7 ? .62 : 1), t = h - e, v = R() * 7 | 0; vul(c);
+      if (hoog && v < 3) { x.fillRect(a, h - e * .72, w, e); x.fillRect(a + w * .14, h - e * .88, w * .72, e); x.fillRect(a + w * .28, t, w * .44, e); lijn([[a + w / 2, t], [a + w / 2, t - S * .16]], Math.max(1, S * .008), c); if (!licht) rond(a + w / 2, t - S * .16, S * .009, [255, 96, 96], .95); }
+      else if (hoog) { poly([[a, h + 2], [a + w * .1, t], [a + w * .9, t - w * .3], [a + w, h + 2]], c); }
+      else { x.fillRect(a, t, w + 1, e + 3); if (v === 0) poly([[a, t + 1], [a + w / 2, t - w * .5], [a + w, t + 1]], c); if (v === 1) { x.beginPath(); x.ellipse(a + w / 2, t + 1, w * .34, w * .32, 0, Math.PI, 0); x.fill(); lijn([[a + w / 2, t - w * .3], [a + w / 2, t - w * .55]], Math.max(1, S * .008), c); } if (v === 2) { x.fillRect(a + w * .55, t - S * .05, w * .2, S * .06); x.fillRect(a + w * .15, t - S * .03, w * .28, S * .04); } if (v === 3) { const p = a + w * .5; for (const q of [-.12, .12]) lijn([[p + w * q, t], [p + w * q, t - S * .03]], Math.max(1, S * .008), c); x.fillRect(p - w * .2, t - S * .1, w * .4, S * .07); poly([[p - w * .24, t - S * .1], [p, t - S * .14], [p + w * .24, t - S * .1]], c); } if (v > 3) x.fillRect(a - S * .008, t, w + S * .016, S * .014); }
+      const kantl = a + w / 2 < W * .5 ? a + w - S * .008 : a; vul(rand, .5); if (!hoog) x.fillRect(kantl, t + S * .01, Math.max(1, S * .008), e);
+      const uw = S * .015, st = S * .037, vv = S * .046, x0 = a + w * (hoog ? .3 : .12), x1 = a + w * (hoog ? .7 : .88); for (let b = t + S * .04; b < h - S * .02; b += vv) { const vol = R() < .12; for (let u = x0; u < x1 - uw; u += st) if (vol || R() < kans) { vul(raam, (.35 + R() * .6) * (.55 + kans)); x.fillRect(u, b, uw, S * .022); } }
+      a += w + (R() < .15 ? S * .03 : 0); }
+    if (k > .4) { const g = x.createLinearGradient(0, h - S * hh * .8, 0, h); g.addColorStop(0, css(mix(c2, K[0], .25), 0)); g.addColorStop(1, css(mix(c2, K[0], .25), .34)); x.fillStyle = g; x.fillRect(0, h - S * hh * .8, W, S * hh * .8); } }
+}
+function mens2(a, b, l, c, ster) {   // iemand op de rug gezien; ster = met een sterretje in de hand
+  const w = l * .16; rond(a, b - l * .87, l * .1, c); poly([[a - w, b], [a - w * 1.15, b - l * .62], [a - w * .6, b - l * .76], [a + w * .6, b - l * .76], [a + w * 1.15, b - l * .62], [a + w, b]], c); const k = R() < .5 ? -1 : 1;
+  if (ster) { const p = a + k * l * .4, q = b - l * 1.08; lijn([[a + k * w, b - l * .66], [p, q]], l * .06, c); gloed(p, q, l * .42, ster, .8); for (let i = 0; i < 9; i++) { const g = R() * TAU, m = l * (.08 + R() * .14); lijn([[p, q], [p + Math.cos(g) * m, q + Math.sin(g) * m]], Math.max(.6, l * .014), mix(ster, W_, .5), .9); } } else if (R() < .35) lijn([[a + k * w, b - l * .68], [a + k * l * .26, b - l * 1.02]], l * .06, c);
+}
+function lampjes(b, K) { for (let a = -S * .3 * R(); a < W; a += S * 1.5) { const P = [], e = a + S * 1.5; vul(L(.02)); x.fillRect(a - S * .008, b, S * .016, y - b); for (let i = 0; i <= 14; i++) { const t = i / 14; P.push([a + (e - a) * t, b + Math.sin(t * Math.PI) * S * .13]); } lijn(P, Math.max(.7, S * .005), L(.02)); P.forEach(([p, q], i) => { if (i % 2) { gloed(p, q + S * .015, S * .05, K[0], .55); rond(p, q + S * .015, Math.max(1, S * .011), mix(K[0], W_, .5)); } }); } }
 function strook() {   // smalle strook (muziek, chatwolk): waar de tekst staat wordt het rustiger
   const c = mix(kl, c2, .45), r = X > W * .45, a = W / H > 7 ? .74 : .62, u = X + (r ? -1 : 1) * S * .75, v = X + (r ? -1 : 1) * S * 3.2, g = x.createLinearGradient(u, 0, v, 0); g.addColorStop(0, css(c, 0)); g.addColorStop(1, css(c, a)); x.fillStyle = g; if (r) x.fillRect(0, 0, u, H); else x.fillRect(u, 0, W - u, H);
 }

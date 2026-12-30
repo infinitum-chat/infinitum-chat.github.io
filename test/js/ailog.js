@@ -174,5 +174,13 @@ export function createAiLog(D) {
     const kijk = new IntersectionObserver((l) => { if (l.some((x) => x.isIntersecting)) { kijk.disconnect(); laad(); } }); kijk.observe(box); teken(); if (!items.length) lijst.replaceChildren(h('p', { class: 'hint', text: 'Laden…' }));
     return box;
   }
-  return { st, nodig, vraag, klein, mag, used, shot, duimen, admin };
+  // pb405: alles wat de AI kan gebruiken (js/aitek.js, pas geladen als je het tabblad opent)
+  function tekeningen() {
+    const box = h('div', {}, h('p', { class: 'hint', text: 'Laden…' }));
+    const kijk = new IntersectionObserver(async (l) => {
+      if (!l.some((x) => x.isIntersecting)) return; kijk.disconnect();
+      try { const m = await import('./aitek.js?v=1.0.0'); box.replaceChildren(m.createTekeningen({ h, openDialog, closeDialog, pbCall, TPL: new URL('/assets/tpl/', location.origin).href })()); } catch { box.replaceChildren(h('p', { class: 'hint', text: 'Laden mislukte. Open dit tabblad opnieuw.' })); kijk.observe(box); }
+    }); kijk.observe(box); return box;
+  }
+  return { st, nodig, vraag, klein, mag, used, shot, duimen, admin, tekeningen };
 }
