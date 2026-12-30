@@ -55,6 +55,28 @@ export function toggleFs(el, opts) {
   try { p = el.requestFullscreen(); } catch { return pseudoOn(el); }
   if (p && p.then) p.then(lockLandscape, () => pseudoOn(el));   // geweigerd? dan toch het nep-volledig-scherm
 }
+/** na herladen: weer op volledig scherm. Een pagina mag dat niet uit zichzelf: eerst het nep-volledig-scherm, en echt zodra je iets aanraakt
+    (de desktopapp zet het venster meteen echt op volledig scherm) */
+export function herstelFs(el) {
+  if (!el || isFs(el)) return;
+  pseudoOn(el);
+  const d = el.ownerDocument, D = window.infinitumDesktop; if (d !== document) return;
+  if (D?.setFullscreen) {
+    D.setFullscreen(true);
+    const uit = () => { if (el.classList.contains('pfs')) return; el.removeEventListener('fullscreenchange', uit); D.setFullscreen(false); };
+    el.addEventListener('fullscreenchange', uit); D.onFullscreenLeft?.(() => pseudoOff(el)); return;
+  }
+  const weg = () => { d.removeEventListener('pointerup', naar, true); d.removeEventListener('keydown', naar, true); };
+  const naar = (e) => {
+    if (!el.isConnected || !el.classList.contains('pfs')) return weg();
+    if (e.key === 'Escape' || e.target.closest?.('button, input')) return;
+    weg();
+    if (e.type === 'pointerup') { const stil = (k) => { k.stopPropagation(); k.preventDefault(); }; d.addEventListener('click', stil, { capture: true, once: true }); setTimeout(() => d.removeEventListener('click', stil, true), 300); }   // deze klik zet het echt aan; anders sloot hij het meteen
+    if (!document.fullscreenEnabled || !el.requestFullscreen) return;
+    try { el.requestFullscreen().then(() => { el.classList.remove('pfs'); d.documentElement.classList.remove('has-pfs'); if (pfsEl === el) pfsEl = null; if (el._pfsKey) { d.removeEventListener('keydown', el._pfsKey); el._pfsKey = null; } lockLandscape(); note(el); }, () => {}); } catch { /* dan blijft het zo */ }
+  };
+  d.addEventListener('pointerup', naar, true); d.addEventListener('keydown', naar, true);
+}
 /** sluit volledig scherm voor dit element als het erin staat */
 export function exitFs(el) {
   if (!el) return;

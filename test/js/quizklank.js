@@ -1,5 +1,5 @@
 /* Quiz: geluidjes en het muziekje in de wachtkamer. Alles wordt hier gemaakt met Web Audio, er zijn geen bestanden bij. */
-import { ls, stil, volume, bijVolume } from './quizui.js?v=1.0.21';
+import { ls, stil, volume, bijVolume } from './quizui.js?v=1.0.22';
 let ac = null, uit = null, ruis = null, kn = null, ma = null;   // kn, ma: de volumeknop voor de geluidjes en voor het muziekje
 const stand = (k) => (volume(k) / 60) ** 1.5; bijVolume(() => { if (ac) { kn.gain.setTargetAtTime(stand('geluid'), ac.currentTime, .03); ma.gain.setTargetAtTime(stand('achter'), ac.currentTime, .03); } });
 function aan() { try { if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); uit = ac.createDynamicsCompressor(); uit.connect(ac.destination); kn = ac.createGain(); kn.gain.value = stand('geluid'); kn.connect(uit); ma = ac.createGain(); ma.gain.value = stand('achter'); ma.connect(uit); ruis = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = ruis.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } if (ac.state === 'suspended') ac.resume().catch(() => {}); return ac; } catch { return null; } }
