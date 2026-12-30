@@ -642,7 +642,7 @@ export function createLastfm(X) {
     const d = data || PROF[uid] || (uid === S.me?.uid ? S.profile : null);
     let a = d && d.activity;
     if (!a || a.k !== 'music' || typeof a.t !== 'string' || typeof a.a !== 'string' || !a.t) return null;
-    if (!(Date.now() - Number(a.at || 0) < (a.src === 'am' && Number(a.d) > 0 ? Math.max(0, Number(a.d) - (Number(a.p) || 0)) + 15000 : STALE))) return null;   // pb255: van de iPhone-knop: staat tot het nummer volgens de duur (d) voorbij is (+15 s), er komt geen verversing; zonder duur 5,5 min
+    if (!(Date.now() - Number(a.at || 0) < (a.src === 'am' && a.pl === false ? PAUSE_MAX : a.src === 'am' && Number(a.d) > 0 ? Math.max(0, Number(a.d) - (Number(a.p) || 0)) + 15000 : STALE))) return null;   // pb255: van de iPhone-knop: staat tot het nummer volgens de duur (d) voorbij is (+15 s), er komt geen verversing; zonder duur 5,5 min
     if (a.u && !okLink(a.u)) { a = Object.assign({}, a); delete a.u; }   // een vreemd adres uit iemands profiel nooit gebruiken
     if ((a.dj && !DJN[a.dj]) || (a.nt != null && !(typeof a.nt === 'string' && typeof a.na === 'string' && a.nt && a.na && DJN[a.dj]))) {   // 1.1.19: DJ-velden alleen als ze kloppen
       a = Object.assign({}, a); if (!DJN[a.dj]) delete a.dj; delete a.nt; delete a.na; delete a.nm;
