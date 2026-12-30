@@ -13,7 +13,6 @@ const LRC = 'https://lrclib.net/api/';
 const PERIODS = [_ta(['7d', '7 dagen'], 1), _ta(['4w', '4 weken'], 1), _ta(['12m', '12 maanden'], 1), _ta(['all', 'Altijd'], 1)];
 const DAYS = ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'];
 const SHOW = 10;
-const CLOCK_NOW = false;   // het uur van nu in de luisterklok (staat aan op de testsite)
 
 /* ---------- songteksten ---------- */
 const LYR = new Map();   // "titel|artiest" -> Promise<{ kind, lines?, text? }>
@@ -504,7 +503,7 @@ export function createMusicProfile(X) {
   function clockPage(c, own) {
     const I = clockInfo(c);
     if (!I.sum) return [h('p', { class: 'hint', text: _t('In deze periode is er nog niets geluisterd.') })];
-    const now = CLOCK_NOW ? nowHour() : -1, hmax = Math.max(...c.hours), wmax = Math.max(1, ...c.week);
+    const now = nowHour(), hmax = Math.max(...c.hours), wmax = Math.max(1, ...c.week);
     const pctT = (v, s) => _t('{0} van alle luistertijd', fmtPct(s ? v / s * 100 : 0));
     const who = own ? _t('Je') : nameOf(MP.uid);
     const hours = withTips(h('div', { class: 'mp-hc-wrap' },
@@ -512,7 +511,7 @@ export function createMusicProfile(X) {
         c.hours.map((v, i) => h('div', { class: 'mp-hc-b' + (i === I.peak ? ' top' : '') + (i === now ? ' now' : '') + (v ? '' : ' zero'), tabindex: '0',
           'data-tip': hh(i) + ' – ' + hh(i + 1) + (i === I.peak ? _t(' · piekuur') : '') + (i === now ? _t(' · nu') : '') + '\n' + fmtTime(v) + ' geluisterd\n' + pctT(v, I.sum) + '\n' + (v === hmax ? _t('Het drukste uur') : _t('{0}% van het drukste uur', Math.round(v / hmax * 100))) },
           h('i', { style: 'height:' + (v ? Math.max(3, Math.round(v / hmax * 100)) : 0) + '%' })))),
-      h('div', { class: 'mp-hc-x' }, c.hours.map((_, i) => h('small', { text: i % 3 === 0 ? String(i).padStart(2, '0') : '' })))));
+      h('div', { class: 'mp-hc-x' }, c.hours.map((_, i) => h('small', { class: i === now ? 'now' : '', text: i === now || (i % 3 === 0 && Math.abs(i - now) > 1) ? String(i).padStart(2, '0') : '' })))));
     const week = withTips(h('div', { class: 'mp-wc-wrap' }, h('div', { class: 'mp-wc', role: 'img', 'aria-label': _t('Luistertijd per dag van de week') },
       c.week.map((v, i) => h('div', { class: 'mp-wc-d' + (i === I.wpeak ? ' top' : ''), tabindex: '0', 'data-tip': cap(DAYS_L[i]) + (i === I.wpeak ? _t(' · drukste dag') : i === I.wlow ? _t(' · rustigste dag') : '') + '\n' + fmtTime(v) + ' geluisterd\n' + pctT(v, I.wsum) },
         h('small', { class: 'mp-wc-v', text: fmtTime(v) }), h('span', { class: 'mp-wc-bar' }, h('i', { style: 'height:' + (v ? Math.max(3, Math.round(v / wmax * 100)) : 0) + '%' })), h('small', { class: 'mp-wc-l', text: DAYS[i] }))))));
@@ -522,7 +521,7 @@ export function createMusicProfile(X) {
     return [
       h('div', { class: 'mp-tiles mp-tiles4' }, tile(hh(I.peak), 'piekuur'), tile(cap(DAYS_L[I.wpeak]), _t('drukste dag')), tile(I.best.type, 'luistertype'), tile(cap(DAYS_L[I.wlow]), _t('rustigste dag'))),
       h('section', { class: 'mp-sec mp-card' }, h('h4', { text: _t('Per uur van de dag') }),
-        h('p', { class: 'hint', text: _t('{0} luistert het meest rond {1}. Ga met je muis op een staafje (of tik erop) voor meer.{2}', who, hh(I.peak), (CLOCK_NOW ? _t(' Groen is het uur van nu.') : '')) }), hours),
+        h('p', { class: 'hint', text: _t('{0} luistert het meest rond {1}. Ga met je muis op een staafje (of tik erop) voor meer.{2}', who, hh(I.peak), _t(' Groen is het uur van nu.')) }), hours),
       h('div', { class: 'mp-cols2' },
         h('section', { class: 'mp-sec mp-card' }, h('h4', { text: _t('Per dag van de week') }), week),
         h('section', { class: 'mp-sec mp-card' }, h('h4', { text: _t('Dagdelen') }), parts,
@@ -1846,7 +1845,7 @@ export function createMusicProfile(X) {
       donut(d.genres, 'sm', [h('b', { text: fmtPct(d.genres[0].pct) }), h('small', { text: d.genres[0].name })]),
       h('ul', { class: 'mp-legend' }, d.genres.slice(0, 5).map((g) => h('li', { style: '--gh:' + gHue(g.name), 'data-genre': g.name, title: _t('Meer over {0}', g.name) }, h('i'), h('span', { text: g.name }), h('b', { text: fmtPct(g.pct) })))))));
     if (d.clock && d.clock.hours.some(Boolean)) {
-      const ci = clockInfo(d.clock), hmax = Math.max(...d.clock.hours), now = CLOCK_NOW ? nowHour() : -1;
+      const ci = clockInfo(d.clock), hmax = Math.max(...d.clock.hours), now = nowHour();
       grid.push(ovCard('clock', _t('Luisterklok'), _t('Meer info'), h('div', { class: 'mp-clock mp-ov-clock', 'aria-hidden': 'true' }, d.clock.hours.map((v, i) => h('span', { class: 'mp-cb' + (i === ci.peak ? ' top' : '') + (i === now ? ' now' : '') }, h('i', { style: 'height:' + Math.round(v / hmax * 100) + '%' })))),
         h('div', { class: 'mp-clock-x' }, ['0', '6', '12', '18', '23'].map((t) => h('small', { text: t }))),
         h('p', { class: 'mp-ov-line', text: _t('Piek rond {0} · vooral op {1} · {2}', hh(ci.peak), DAYS_L[ci.wpeak], ci.best.type.toLowerCase()) })));
@@ -2032,9 +2031,10 @@ export function createMusicProfile(X) {
     }
   }
   function watchNow() {
-    clearInterval(MP.timer);
+    clearInterval(MP.timer); let uur = nowHour();
     MP.timer = setInterval(() => {
       if (!root || !root.isConnected || !dlg.open) { clearInterval(MP.timer); clearTimeout(MP.quietT); X.watchUid?.(''); return; }   // v1.2.2: dicht = stoppen (het venster blijft in de pagina staan)
+      { const u = nowHour(); if (u !== uur) { uur = u; softPaint(); } }   // nieuw uur: de groene balk in de luisterklok schuift mee
       X.watchUid?.(MP.uid);   // v1.2.2: ook iemand die geen vriend is live volgen zolang zijn profiel open staat
       const a = X.activityOf(MP.uid), k = a ? actKey(a) : '';
       if (a) MP.seen = Date.now();
