@@ -1,5 +1,5 @@
 /* Tag: computerspelers. Ze gebruiken dezelfde knoppen als jij: van elke plek op de baan is uitgeprobeerd waar je met welke sprong uitkomt, en daarmee zoeken ze hun weg. */
-import { stap, nieuwP, T, KOL, RIJ, HO, L, R, OP, NEER, SPRING, SPRINT } from './tagbaan.js?v=1.0.2';
+import { stap, nieuwP, T, KOL, RIJ, HO, L, R, OP, NEER, SPRING, SPRINT } from './tagbaan.js?v=1.0.3';
 const DT = 1 / 60, netten = {};
 const MAC = []; for (const d of [-1, 0, 1]) { MAC.push([d, 0, 0, 0]); if (d) { MAC.push([d, 0, .34, 0], [d, 0, .55, 0], [d, .3, .4, 0], [d, 0, 0, .18], [d, 0, .75, 0]); } else MAC.push([0, 0, .4, 0]); }
 /* wat een sprong indrukt op tijd t: richting d, vanaf wanneer, tweede sprong op, en hooguit zo lang de richting */

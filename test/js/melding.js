@@ -3,7 +3,7 @@
              hij is weg te klikken of te vegen, en hij blijft staan zolang je er met je muis op bent of zit te typen.
              o = { sleutel, kop, plek, tekst, uid, naam, icoon, open(), openT, antwoord(tekst), na(), knoppen: [{ t, run, hoofd }] }
    toast(t)  korte info van de app zelf ("Opgeslagen."): een klein balkje onderaan, boven het typvak. Met ga() erbij kun je erop tikken. */
-import { _t, _nl } from './i18n.js?v=1.0.103';
+import { _t, _nl } from './i18n.js?v=1.0.104';
 const MAX = 3, PC = 12000, TEL = 8000, OUD = 120000;
 export function createMeldingen(X) {
   const { h, I } = X, L = [], tel = () => matchMedia('(max-width: 800px)').matches, laag = h('div', { class: 'mld-kaarten', role: 'region', 'aria-label': _t('Meldingen'), 'aria-live': 'polite' }); let klok = 0, laatst = 0;

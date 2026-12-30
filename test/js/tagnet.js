@@ -1,8 +1,8 @@
 /* Tag: praten met de server en met elkaar (POST /api/tag, pb394).
    Eén speler is de host; iedereen heeft een lijn met de host. Die loopt rechtstreeks (WebRTC). In een openbare lobby gaat hij via TURN, zodat niemand het internetadres van een ander kan zien.
    Lukt rechtstreeks niet (of is TURN er niet), dan geeft de server de berichten door. Alles begint via de server, dus je hoeft nergens op te wachten. */
-import { _t, _x } from './i18n.js?v=1.0.103';
-import { ls, id } from './quizui.js?v=1.0.23';
+import { _t, _x } from './i18n.js?v=1.0.104';
+import { ls, id } from './quizui.js?v=1.0.24';
 const PB = 'https://infinitum-db.tail15ab2e.ts.net', WORKER = 'https://infinitum-push.someoeneheilig.workers.dev', STUN = [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }];
 export const brug = (() => { try { return window.parent !== window && window.parent.__infQuiz?.tag ? window.parent.__infQuiz : null; } catch { return null; } })();
 export const IK = { uid: '', naam: '', mod: false, mag: false, open: true, st: {}, pop: '' }; let token = '', user = null;
