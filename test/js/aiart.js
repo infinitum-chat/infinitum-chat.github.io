@@ -643,7 +643,7 @@ let KE = null; const KERST = ['kerstbal', 'kerstballen', 'kerstspar', 'zuurstok'
 let VUUR = null, VO = null, PLK = null;
 export async function ready(p) {
   if (p.brand && !VUUR) VUUR = await import('./aivuur.js?v=1.0.0');   // pb317
-  if (p.id === 'plek') { if (!PLK) PLK = await import('./aiplek.js?v=1.4.2'); if (!VO) VO = await import('./aivorm.js?v=1.4.2'); return; }
+  if (p.id === 'plek') { if (!PLK) PLK = await import('./aiplek.js?v=1.4.3'); if (!VO) VO = await import('./aivorm.js?v=1.4.2'); return; }
   if (['stof', 'patroon', 'licht', 'sier'].includes(p.id) || (p.id === 'krans' && SIER.includes(p.kind))) { if (!VL) VL = await import('./aivlak.js?v=1.0.0'); return; }
   if (['kerstslinger', 'kerstgrond', 'bokeh'].includes(p.id) || isKerst(p.kind) || (p.id === 'krans' && p.kind === 'kerst')) { if (!KE) KE = await import('./aikerst.js?v=1.0.1'); return; }
   if (p.id === 'djpaneel' || (p.id === 'ding' && isGear(p.kind))) { if (!DJ) DJ = await import('./aidj.js?v=1.1.0'); return; }

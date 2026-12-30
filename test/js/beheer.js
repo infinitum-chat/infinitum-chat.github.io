@@ -1645,7 +1645,8 @@ function buildSparksAllAdmin() {
     ['shop', 'Shop', I.shop, 'De items die nu in de shop staan, de streak-hersteller en de prijzen.', buildSparksShopAdmin],
     ['alleitems', 'Alle items', I.inventory, 'Alle items, ook die uit staan: bekijken met Preview en verwijderen.', buildSparksAllItemsAdmin],   // pb185
     ['editor', 'Editor', I.palette, 'Ontwerpen van gebruikers beoordelen, instellingen en de AI-ontwerper.', buildCreatorAdmin],
-    ['ai', 'AI-ontwerpen', I.search, 'Wat mensen aan de AI vroegen en wat eruit kwam. Alles gaat na 30 dagen vanzelf weg.', () => aiLog().admin()]];   // pb336
+    ['ai', 'AI-ontwerpen', I.search, 'Wat mensen aan de AI vroegen en wat eruit kwam. Alles gaat na 30 dagen vanzelf weg.', () => aiLog().admin()],   // pb336
+    ['aitek', 'AI-tekeningen', I.palette, 'Alles wat de AI kan gebruiken voor een ontwerp: sjablonen, plekken, figuren en de rest.', () => aiLog().tekeningen()]];   // pb405
   if (!PARTS.some(p => p[0] === SPA.part)) SPA.part = 'algemeen';
   const bar = h('div', { class: 'spa-tabs', role: 'tablist', 'aria-label': 'Onderdelen van Sparks' });
   const secs = PARTS.map(([id, title, ic, d, build]) => h('section', { class: 'spa-part panel', id: 'spa-' + id, role: 'tabpanel', 'aria-label': title },
