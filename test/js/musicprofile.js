@@ -7,6 +7,7 @@ import { _t, _ta, _df } from './i18n.js?v=1.0.106';
    Wie de statistieken ziet bepaal je in Instellingen -> Privacy -> Muziekprofiel. Songteksten haalt je eigen browser op bij LRCLIB (alleen titel, artiest, album en duur). */
 
 import { zp, zvw, zvh, zrect } from './zoom.js?v=1.2.21';
+import { zetWachter } from './pip.js?v=2.4.94';
 import { zeker } from './zeker.js?v=1.0.35';   // pb241: GUI-schaal (slepen van de venstertjes)
 
 const LRC = 'https://lrclib.net/api/';
@@ -420,7 +421,7 @@ export function createMusicProfile(X) {
      Het venster volgt de persoon: ander nummer = nieuwe songtekst. Het loopt op de klok van het venster zelf, dus ook als Infinitum op de achtergrond staat. */
   const PIP_IC = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"/><rect x="12" y="11" width="7" height="5" rx="1" fill="currentColor"/></svg>';
   const pipOk = () => { try { return !!window.documentPictureInPicture && typeof window.documentPictureInPicture.requestWindow === 'function' && !(matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches); } catch { return false; } };
-  const PIP = { win: null, uid: '', key: '', seen: 0, timer: 0 };
+  const PIP = { win: null, uid: '', key: '', seen: 0, timer: 0, terug: null };
   function pipStyles(d) {
     d.head.querySelectorAll('style[data-inf], link[data-inf]').forEach((n) => n.remove());
     for (const sh of document.styleSheets) {
@@ -446,18 +447,48 @@ export function createMusicProfile(X) {
     try {
       if (PIP.win && !PIP.win.closed && PIP.uid === uid) { PIP.win.focus?.(); return; }
       const w = (PIP.win && !PIP.win.closed) ? PIP.win : await window.documentPictureInPicture.requestWindow({ width: 420, height: 560 });
-      PIP.win = w; PIP.uid = uid;
-      pipStyles(w.document);
-      pipPaint();
-      w.clearInterval(PIP.timer);
-      PIP.timer = w.setInterval(() => {   // klok van het venster zelf: loopt door als Infinitum op de achtergrond staat
-        const a = X.activityOf(PIP.uid), k = a ? actKey(a) : '';
-        if (a) PIP.seen = Date.now();
-        else if (PIP.key && Date.now() - PIP.seen < 45000) return;
-        if (k !== PIP.key) pipPaint();
-      }, 2000);
-      w.addEventListener('pagehide', () => { if (PIP.win === w) PIP.win = null; });
+      PIP.terug = null; pipNeem(w, uid);
     } catch (e) { toast(_t('Het zwevende venster kon niet open: {0}', (e?.message || e))); }
+  }
+  function pipNeem(w, uid) {
+    PIP.win = w; PIP.uid = uid;
+    pipStyles(w.document);
+    pipPaint();
+    w.clearInterval(w.__infTik);
+    PIP.timer = w.__infTik = w.setInterval(() => {   // klok van het venster zelf: loopt door als Infinitum op de achtergrond staat
+      const a = X.activityOf(PIP.uid), k = a ? actKey(a) : '';
+      if (a) PIP.seen = Date.now();
+      else if (PIP.key && Date.now() - PIP.seen < 45000) return;
+      if (k !== PIP.key) pipPaint();
+    }, 2000);
+    w.addEventListener('pagehide', () => { if (PIP.win === w) PIP.win = null; });
+    if (window.infinitumDesktop) try { zetWachter(w); w.__infKlaar?.(); } catch { /* dan blijft het na herladen niet staan */ }
+  }
+  /* In de desktopapp blijft het zwevende venster staan als je de app herlaadt, maar de oude pagina die het liet lopen is dan weg.
+     Daarom onthouden we van wie de songtekst was en neemt de nieuwe pagina hetzelfde venster over (een browser sluit het venster zelf). */
+  const PIP_KEY = 'infinitum-songtekst';
+  if (window.infinitumDesktop) addEventListener('pagehide', () => {
+    try {
+      const w = PIP.win, open = w && !w.closed, me = S.me?.uid;
+      if (open && me) sessionStorage.setItem(PIP_KEY, JSON.stringify({ uid: PIP.uid, me, at: Date.now() }));
+      else if (PIP.terug) sessionStorage.setItem(PIP_KEY, JSON.stringify({ ...PIP.terug, at: Date.now() }));   // herladen terwijl we het nog aan het overnemen waren
+      if (open) { if (w.__infWacht) w.__infWacht(_t('Even opnieuw verbinden…')); else w.close(); }
+    } catch { /* geen opslag of het venster is al weg */ }
+  });
+  /** aanroepen zodra je ingelogd bent: het venster van voor het herladen weer laten lopen */
+  async function pipTerug() {
+    let z = null; try { z = JSON.parse(sessionStorage.getItem(PIP_KEY) || 'null'); sessionStorage.removeItem(PIP_KEY); } catch { /* geen opslag */ }
+    if (!z || !z.uid || !window.infinitumDesktop || Date.now() - z.at > 120000) return;
+    let w = null; try { w = window.open('', 'infinitum-pip'); } catch { /* geen venster */ }
+    if (!w || w === window) return;
+    if (!w.__infNog || z.me !== S.me?.uid) { try { w.close(); } catch { /* al dicht */ } return; }   // net gesloten (dit is dan een nieuw, leeg venster), of een ander account
+    PIP.terug = z; w.__infNog();
+    if (z.uid !== z.me && !(X.friendIds?.() || []).includes(z.uid)) X.watchUid?.(z.uid);
+    for (const t0 = Date.now(); !X.activityOf(z.uid) && Date.now() - t0 < 12000;) await new Promise((r) => setTimeout(r, 150));   // eerst weten wat er speelt; tot dan blijft de oude tekst staan
+    if (PIP.terug !== z) return; PIP.terug = null;
+    if (w.closed) return;
+    if (z.me !== S.me?.uid) { w.close(); return; }
+    pipNeem(w, z.uid);
   }
 
   /* ---------- statistieken ---------- */
@@ -2154,5 +2185,5 @@ export function createMusicProfile(X) {
     }, 2000);
     return el;
   }
-  return { open, stage, hub: () => openHub(), wrapCard, openWrap };
+  return { open, stage, pipTerug, pipWin: () => (PIP.win && !PIP.win.closed ? PIP.win : null), hub: () => openHub(), wrapCard, openWrap };
 }

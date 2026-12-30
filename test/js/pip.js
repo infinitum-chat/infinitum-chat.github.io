@@ -37,6 +37,12 @@ function wachter() {
   window.__infKlaar = () => { clearTimeout(t); t = 0; los = 0; };
 }
 
+/** de wachter in een los venster zetten (één keer per venster) */
+export function zetWachter(w) {
+  const d = w.document; if (w.__infWacht || d.querySelector('script[data-wacht]')) return;
+  const s = d.createElement('script'); s.dataset.wacht = '1'; s.textContent = '(' + wachter + ')()'; d.head.append(s);
+}
+
 export function createPip() {
   let win = null, poll = 0, weg = null;   // weg = waar het venster stond toen de pagina verdween (wordt daarna nog bewaard)
   // een los venster heeft alleen zin op een computer (telefoon/tablet: geen vensters naast elkaar)
@@ -63,7 +69,7 @@ export function createPip() {
     d.documentElement.classList.add('pop-doc');
     d.title = title || _t('Infinitum');
     // het venster let zelf op of de pagina er nog is (wachter): bij herladen blijft het staan en neemt de nieuwe pagina het over
-    if (!w.__infWacht && !d.querySelector('script[data-wacht]')) { const s = d.createElement('script'); s.dataset.wacht = '1'; s.textContent = '(' + wachter + ')()'; d.head.append(s); }
+    zetWachter(w);
     d.body.replaceChildren();
     // geen vaste kleur over de achtergrond heen: de stijlen van de app zetten de afbeelding (body::after) zelf neer
     const cs = getComputedStyle(document.body);

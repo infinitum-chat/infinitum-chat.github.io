@@ -18,17 +18,17 @@ import { createSpel, SPEL_IC, quizLink, quizRest } from './speltab.js?v=1.0.30';
 import { createFeed, FEED_IC } from './feed.js?v=1.0.61';   // pb364: de Feed
 import { createStreakr } from './streakr.js?v=2.3.118';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.68';
-import { createLastfm } from './lastfm.js?v=2.4.137';
-import { createMusicProfile } from './musicprofile.js?v=1.3.97';   // pb222
+import { createLastfm } from './lastfm.js?v=2.4.138';
+import { createMusicProfile } from './musicprofile.js?v=1.3.98';   // pb222
 import { flits } from './flits.js?v=1.0.0';
 import { createStatus } from './status.js?v=1.0.6';   // pb402: je status als wolkje
 import { createGames, GAME_IC, playTime } from './games.js?v=1.0.103';   // pb306: wat je speelt
 import { createJam, JAM_IC } from './jam.js?v=1.0.56';   // pb359: samen luisteren
 import { createPlayer } from './player.js?v=1.0.106';   // pb249: je muziekapp bedienen + afspeellijsten (testsite)
 import './fs-idle.js?v=2.4.2';
-import { createCalls } from './call.js?v=2.4.101';
+import { createCalls } from './call.js?v=2.4.102';
 import { createHerlaad } from './herlaad.js?v=1.0.4';
-import { createVoice, VIC } from './voice.js?v=2.4.101';
+import { createVoice, VIC } from './voice.js?v=2.4.102';
 import { dockRefresh, laag } from './dock.js?v=2.0.102';
 import { createGiveaways, CADEAU } from './giveaways.js?v=1.0.72';
 import { createShop } from './shoppg.js?v=1.0.70';
@@ -839,6 +839,7 @@ async function startSession(user) {
   pushRefresh();
   applyOpen();
   HERLAAD.begin();   // herladen tijdens een gesprek: meteen weer erin
+  MPROF.pipTerug();   // desktopapp: de songtekst in het zwevende venster loopt na herladen gewoon door
   bootWhenReady();   // pb129: het opstartscherm weg (en onthouden dat je ingelogd bent); pb133: pas als alles er is
 }
 
@@ -13862,7 +13863,7 @@ const LFM = createLastfm({
   rerender: () => { if (S.tab === 'settings') renderSettings(); },
   skinTrack: (card, uid, a) => skinTrack(card, uid, a), skinCm: (el, uid) => skinCm(el, uid),   // Sparks stap 14
   mpOn: () => MP_ON() && BACKEND === 'pocketbase', openMusicProfile: (uid, back, go) => MPROF.open(uid, back, go),   // pb222: muziekprofiel
-  mpStage: (uid, o) => MPROF.stage(uid, o),   // pb239: songtekst of video van iemand in een gesprek
+  pipWin: () => MPROF.pipWin(), mpStage: (uid, o) => MPROF.stage(uid, o),   // pb239: songtekst of video van iemand in een gesprek
   player: () => mpPlayer(),   // pb249
   avatar, friendIds: () => (S.me ? accepted().map(otherId) : []),   // pb240: muzieknootje bovenin
   openMusicHub: () => MPROF.hub(),   // pb278: muziek van iedereen
