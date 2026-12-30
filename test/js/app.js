@@ -14,7 +14,7 @@ import {
 
 import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.103';
 import { createVerhaal } from './verhaal.js?v=1.0.76';   // verhalen en de Streakr-score
-import { createSpel, SPEL_IC, quizLink, quizRest } from './speltab.js?v=1.0.39';   // pb377: Games (quiz)
+import { createSpel, SPEL_IC, quizLink, quizRest } from './speltab.js?v=1.0.40';   // pb377: Games (quiz)
 import { createFeed, FEED_IC } from './feed.js?v=1.0.72';   // pb364: de Feed
 import { createStreakr } from './streakr.js?v=2.3.129';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.77';
@@ -8352,7 +8352,6 @@ function pfNodes(uid, d, o = {}) {
     o.game ? GAMES.nowBlock(uid, true) : o.demo ? null : GAMES.nowBlock(uid),   // pb306 (pb312: o.game = met een voorbeeldgame)
     LFM.profileBlock(uid, d, o.live),   // pb279: in het echte profielvenster live (niet in de editor-scène)
     badges.length ? h('div', { class: 'pf-sec pf-badges' }, h('h4', { text: _t('Badges') }), h('div', { class: 'chips' }, badges)) : null,
-    o.demo || o.game || o.live === false ? null : SPEL.profiel(uid),   // pb412
     links.length ? h('div', { class: 'pf-sec pf-links' }, h('h4', { text: _t('Links') }), h('div', { class: 'chips' }, links)) : null,
     h('div', { class: 'dlg-actions' },
       friendBtn ? (friendBtn.classList.add('pf-friend'), friendBtn) : null,   // pb166: klassen voor de onderdelen (Sparks-editor: los te slepen)

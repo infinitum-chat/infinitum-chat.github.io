@@ -46,13 +46,6 @@ export function createSpel(X) {
     const c = cache.get(p), nu = Date.now(); if (c) zet(c.r); if (c && (c.r.weg || nu - c.at < 25000)) return el;
     X.pbCall('/api/' + w, { action: 'zoek', ...o }).then((r) => { cache.set(p, { r, at: Date.now() }); zet(r); }, (e) => { if (e?.status === 404) zet({ weg: true }); else if (!c) s.textContent = e?.status === 403 ? _x(e.message) : _t('Tik om mee te doen'); }); return el;
   }
-  /* op een profiel: landingen en prestaties uit Mayday Madness (pb412). De server geeft alleen iets terug als jullie allebei Games zien */
-  const PF = new Map();
-  function profiel(uid) {
-    if (!st.aan) return null; const el = h('div', { class: 'pf-sec pf-mm', hidden: true });
-    const zet = async (m) => { if (!m) return; const T = await import('./maydaytekst.js?v=1.0.2'), P = T.PR(), l = m.pr.filter((k) => P[k]); el.replaceChildren(h('h4', { text: _t('Mayday Madness') }), h('p', { class: 'hint', text: [m.land === 1 ? _t('1 landing') : _t('{0} landingen', m.land), _t('beste landing {0}%', m.best)].join(' · ') }), ...(l.length ? [h('div', { class: 'chips' }, ...l.slice(-3).reverse().map((k) => h('span', { class: 'chip', text: P[k][0], title: P[k][1] })), l.length > 3 ? h('span', { class: 'chip', text: '+' + (l.length - 3) }) : null)] : [])); el.hidden = false; };
-    const c = PF.get(uid); if (c) zet(c.m); if (!c || Date.now() - c.at > 60000) X.pbCall('/api/mayday', { action: 'profiel', uid }).then((r) => { PF.set(uid, { m: r.m, at: Date.now() }); if (JSON.stringify(c?.m) !== JSON.stringify(r.m)) zet(r.m); }, () => { PF.set(uid, { m: null, at: Date.now() + 6e5 }); }); return el;
-  }
   /* ---------- Admin -> Games ---------- */
   function buildAdmin() {
     const el = h('div', { class: 'adm-cards fd-adm' }), OUD = 'Zet eerst server-update pb377 op de server.'; let B = null, druk = false; const wanneer = (at) => new Date(at).toLocaleString('nl-NL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }), T = [['off', 'Niemand', 'Games staat uit, ook via een link. Wat mensen gemaakt hebben, blijft bewaard.'], ['mods', 'Alleen admins', 'Alleen admins zien het tabblad. Via een link kan iedereen de games al wel openen, bijvoorbeeld om te testen.'], ['test', 'Ook gekozen mensen', 'Admins en de mensen hieronder zien het tabblad. Via een link kan iedereen de games openen.'], ['all', 'Iedereen', 'Iedereen ziet het tabblad.']];
@@ -74,5 +67,5 @@ export function createSpel(X) {
     el.append(h('div', { class: 'adm-card' }, h('h3', { text: 'Wie ziet Games?' }), seg, uit, test, gastR, homeR, info), tagK, kiesK, h('div', { class: 'adm-card' }, h('h3', { text: 'Quizzen voor de openbare lijst' }), h('p', { class: 'hint', text: 'Twee moderators moeten een quiz goedkeuren. Zegt de een ja en de ander nee, dan beslist een derde. De maker krijgt een melding zonder jullie namen. Verandert iemand een openbare quiz, dan komt hij hier opnieuw.' }), rijW), h('div', { class: 'adm-card' }, h('h3', { text: 'Wie was er op de quizpagina?' }), h('p', { class: 'hint', text: 'Telt alleen zolang Games nog niet voor iedereen aan staat, en alleen wie geen admin is. Van iemand zonder account weten we alleen dat er iemand was. Na 60 dagen gaat het weg.' }), bez)); verf();
     api('beheer').then((r) => { B = r; verf(); return Promise.all([api('wachtrij').then((q) => rijen(q.l)), api('bezoek').then((q) => bezoek(q.l)), r.tag === undefined ? null : X.pbCall('/api/tag', { action: 'meldingen' }).then(tagRij)]); }).catch((e) => { uit.textContent = e?.status === 404 ? OUD : e?.message || 'Laden mislukt.'; }); return el;
   }
-  return { aan: () => st.aan, kan: () => st.aan || open, begin, start, stop, haal, straks, teken, rust, klik, naar, kaart, profiel, buildAdmin, wacht: () => st.wacht, vrienden: PAG.vrienden };
+  return { aan: () => st.aan, kan: () => st.aan || open, begin, start, stop, haal, straks, teken, rust, klik, naar, kaart, buildAdmin, wacht: () => st.wacht, vrienden: PAG.vrienden };
 }
