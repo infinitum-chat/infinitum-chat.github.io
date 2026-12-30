@@ -1,7 +1,7 @@
 /* Het geluid van je Mac bij schermdelen (desktopapp 1.1.37, macOS 14.2 of nieuwer).
    Het keuzevenster van macOS geeft in de app alleen beeld door. Het hulpje in de app (infinitum-tap) vangt het geluid daarom zelf op,
    zonder dat van Infinitum: de anderen horen zichzelf dus niet terug. Hier maken we er een gewoon geluidsspoor van. */
-import { _t } from './i18n.js?v=1.0.108';
+import { _t } from './i18n.js?v=1.0.109';
 
 const D = () => (typeof window !== 'undefined' && window.infinitumDesktop?.platform === 'darwin' && window.infinitumDesktop.sysAudio) || null, KEY = 'inf.macGeluid', RATE = 48000;
 export const kanMacGeluid = () => !!D();
