@@ -1,4 +1,4 @@
-import { _t } from './i18n.js?v=1.0.106';
+import { _t } from './i18n.js?v=1.0.107';
 /* =====================  Bellen (v0.19, alleen Infinitum Prime kan bellen)  =====================
    Spraakoproepen in DM's met WebRTC. Het geluid gaat rechtstreeks van het ene toestel naar het andere (peer-to-peer) en wordt
    nergens opgeslagen. Lukt een directe verbinding niet (streng netwerk, mobiel internet), dan gaat het versleutelde geluid via de gratis
@@ -13,17 +13,17 @@ import { _t } from './i18n.js?v=1.0.106';
    Cloudflare Worker (worker.js): POST /turn geeft tijdelijke TURN-gegevens, en een pushmelding 'call' laat een gesloten app overgaan. */
 import { db } from './firebase.js?v=1.0.19';
 import { ZM, zp, zvw, zvh, zrect, zsrect } from './zoom.js?v=1.2.21';   // v1.2.3: GUI-schaal
-import { createPip } from './pip.js?v=2.4.94';
-import { dockSet } from './dock.js?v=2.0.102';
-import { askShareMode, profile, tuneSender, retuneLive, describeSource, captureScreen, readActiveMode, applyModeBadge, noAudioNote, setMode, MODE_TEXT, MODE_SUB } from './share-quality.js?v=2.4.92';
-import { deelInfo, magVanzelf, vraagBalk, balkWeg } from './herlaad.js?v=1.0.4';
+import { createPip } from './pip.js?v=2.4.95';
+import { dockSet } from './dock.js?v=2.0.103';
+import { askShareMode, profile, tuneSender, retuneLive, describeSource, captureScreen, readActiveMode, applyModeBadge, noAudioNote, setMode, MODE_TEXT, MODE_SUB } from './share-quality.js?v=2.4.93';
+import { deelInfo, magVanzelf, vraagBalk, balkWeg } from './herlaad.js?v=1.0.5';
 import { isFs, toggleFs, exitFs, herstelFs } from './fs.js?v=2.4.2';
-import { attachVolume, volumeSlider } from './volume.js?v=1.3.96';
-import { guardShare } from './echo-guard.js?v=1.3.96';
-import { openMic, micHelp, listMics, loadFx, saveFx } from './audio-fx.js?v=1.3.96';
+import { attachVolume, volumeSlider } from './volume.js?v=1.3.97';
+import { guardShare } from './echo-guard.js?v=1.3.97';
+import { openMic, micHelp, listMics, loadFx, saveFx } from './audio-fx.js?v=1.3.97';
 import { withArrow, closeArrowMenu } from './arrow-menu.js?v=2.4.3';   // v2.4.0: pijltjes naast microfoon, camera en stream
 import { sfx } from './sfx.js?v=2.4.4';   // v2.2.1: dezelfde geluidjes als in spraakkanalen
-import { CAM_IC, canCam, openCam, tuneCam, camVideo, showCam, camFsBtn, cornerBox, fillCorner, camMenuRows } from './camera.js?v=2.4.95';   // v2.3.1: camera (v2.3.2: groot, volledig scherm, hoekje)
+import { CAM_IC, canCam, openCam, tuneCam, camVideo, showCam, camFsBtn, cornerBox, fillCorner, camMenuRows } from './camera.js?v=2.4.96';   // v2.3.1: camera (v2.3.2: groot, volledig scherm, hoekje)
 import {
   collection, doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, query, where, serverTimestamp, BACKEND, pbCall
 } from './db.js?v=1.0.33';
@@ -485,8 +485,13 @@ export function createCalls(X) {
   function bewaar() {
     const c = state.c; if (!c || !PB || !(c.t0 > 0) || c.status === 'incoming') return null;
     const w = c.terug || {}, venster = pip.plek() || w.pip || null;   // w = iets van een vorige keer herladen dat nog niet terug was
-    return { soort: 'bel', id: c.id, naam: c.peer.name, muted: !!c.muted, geluid: !!(c.sOn || c.sOnTerug), cam: !!(c.cam || w.cam), deel: (c.sharing && deelInfo(c.screen, c.shareMode)) || w.deel || null,
+    return { soort: 'bel', id: c.id, peer: c.peer.uid, naam: c.peer.name, muted: !!c.muted, geluid: !!(c.sOn || c.sOnTerug), cam: !!(c.cam || w.cam), deel: (c.sharing && deelInfo(c.screen, c.shareMode)) || w.deel || null,
       pip: venster, pipFs: !!(c.pipFs || (venster && w.pipFs)), fs: !!((c.fsBox && isFs(c.fsBox)) || w.fs), fsCam: c.fsCam || null, fsSwap: !!c.fsSwap, camBig: c.camBig || null, keek: !!(c.remoteSharing || w.keek) };
+  }
+  /** na een uitval: kun je nog terug naar de ander? (hing die zelf op, dan niet) */
+  async function kanTerug(w) {
+    const me = S.me?.uid, d = (await getDoc(doc(db, 'calls', w.id))).data(); if (!d || !me) return false;
+    return d.status === 'accepted' && [d.caller, d.callee].includes(me) && [d.caller, d.callee].includes(w.peer) && d.left !== w.peer && (d.left ? Date.now() - (Number(d.leftAt) || 0) < STAY_MS : Number(d.t0) > 0);
   }
   function zetTerug(c, w) {
     if (!w) return;
@@ -860,7 +865,7 @@ export function createCalls(X) {
       if (state.c !== c) { pip.close(); return; }
       if (!plek) c.pipFs = false; paintCard();
     } catch (e) {
-      if (plek) { c.pipFs = false; vraagBalk(h, _t('Je gesprek stond in een los venster.'), _t('Venster openen'), () => { if (state.c === c) openPip(); }); return; }
+      if (plek) { const vol = c.pipFs; c.pipFs = false; vraagBalk(h, _t('Je gesprek stond in een los venster.'), _t('Venster openen'), () => { if (state.c === c && !pip.active()) { c.pipFs = vol; openPip({ ...plek, nieuw: true }); } }); return; }
       if (e && e.name === 'Blocked') X.toast(window.infinitumDesktop ? _t('Een los venster kan pas met de nieuwste desktopapp. Werk de app bij en probeer het opnieuw.') : _t('Het venster werd tegengehouden. Sta pop-upvensters toe voor Infinitum en probeer het opnieuw.'));
       else if (e && e.name !== 'NotAllowedError' && e.name !== 'AbortError') X.toast(_t('Los venster openen is niet gelukt.'));
     }
@@ -1386,7 +1391,7 @@ export function createCalls(X) {
     },
     inCall: () => !!state.c,
     rejoin,   // pb135: Deelnemen in de chat
-    bewaar, herstel,   // herladen tijdens het gesprek
+    bewaar, herstel, kanTerug,   // herladen tijdens het gesprek
     inCallId: () => (state.c ? state.c.id : ''),
     // Sparks stap 4: zit je nu echt in een gesprek? (alleen als het verbonden is; de ander zit er dan ook)
     activity: () => (state.c && state.c.status === 'connected' ? { others: 1, muted: !!state.c.muted, deaf: false } : null)
