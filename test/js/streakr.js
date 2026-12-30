@@ -1,6 +1,6 @@
 import { flits } from './flits.js?v=1.0.0';
-import { _t, _df } from './i18n.js?v=1.0.107';
-import { opnemen, isVideo, kanOpnemen, schermOpnemen, kanScherm } from './video.js?v=1.0.45';
+import { _t, _df } from './i18n.js?v=1.0.108';
+import { opnemen, isVideo, kanOpnemen, schermOpnemen, kanScherm } from './video.js?v=1.0.46';
 /* =====================  Streakr (v0.16)  =====================
    Streaks zoals op Snapchat: stuur elke dag allebei minstens één streakr (een foto die je maar 1x kunt bekijken)
    en je streak groeit. Dit bestand bevat alles: de Streakr-pagina, de camera, de viewer, de top 10, herstellen
@@ -11,9 +11,9 @@ import { opnemen, isVideo, kanOpnemen, schermOpnemen, kanScherm } from './video.
    - snaps/{id}          { from, to, pair, name, createdAt, src 'cld'|'data', img, w, h, secs, views, state 'new'|'opened'|'gone', openedAt }
    - streakUsers/{uid}   { used }  = hoeveel herstellers je (Prime) al gebruikte; pb136: { bought } = hoeveel gekochte (Sparks) je nog hebt
    Een "dag" is een kalenderdag in Nederlandse tijd (Europe/Amsterdam). */
-import { FEED_IC } from './feed.js?v=1.0.62';
+import { FEED_IC } from './feed.js?v=1.0.63';
 import { db } from './firebase.js?v=1.0.19';
-import { MIC, fotoScherm, gereedschap, kader, plat , maakMenu } from './maakscherm.js?v=1.0.63';   // het bewerkscherm
+import { MIC, fotoScherm, gereedschap, kader, plat , maakMenu } from './maakscherm.js?v=1.0.64';   // het bewerkscherm
 import { ZM, zp, zvw, zvh, zrect, zsrect } from './zoom.js?v=1.2.21';   // v1.2.3: GUI-schaal
 import {
   collection, doc, getDocs, onSnapshot, query, where, orderBy, limit,
