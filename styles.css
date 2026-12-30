@@ -6107,6 +6107,7 @@ span.disc-tag { cursor: default; }
 /* pb222: muziekprofiel (js/musicprofile.js) */
 /* pb223: volledig scherm. Breed: links nu + songtekst (vult de hoogte), rechts de statistieken (scrollt los). Smal: alles onder elkaar. */
 dialog.mprof { width: calc(100 * var(--vw1, 1vw)); height: calc(100 * var(--vh1, 1dvh)); max-width: none; max-height: none; margin: 0; border: 0; border-radius: 0; overflow: hidden; background: rgb(var(--sf-rgb, 12 16 40) / .985); }
+:root[data-theme="light"] dialog.mprof { background: rgb(var(--sf-rgb, 255 255 255)); } :root[data-theme="light"]:not([data-scheme]) dialog.mprof { --sf-rgb: 255 255 255; }   /* licht zonder kleurenschema: anders waren de koppen en cirkels donker */
 dialog.mprof[open] { animation: ssIn .2s ease both; }
 /* pb257: het muziekprofiel vult het hele scherm: de vervaagde achtergrond erachter zie je niet, maar die kostte bij elk beeld veel rekenwerk (haperen, vastlopen) */
 dialog.mprof::backdrop { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgb(2 4 14); }
@@ -7044,7 +7045,7 @@ html.mp-open body::before, html.mp-open body::after { display: none; }
 .mp-hc-b i { display: block; width: 100%; border-radius: 6px 6px 3px 3px; background: linear-gradient(180deg, rgb(var(--p-rgb) / .9), rgb(var(--p-rgb) / .45)); transition: filter .15s, background .15s; }
 .mp-hc-b.zero i { height: 3px !important; background: rgba(255, 255, 255, .08); }
 .mp-hc-b.top i { background: linear-gradient(180deg, var(--k), rgb(var(--k-rgb) / .55)); }
-.mp-hc-b.now i { background: linear-gradient(180deg, #3ddc84, #3ddc8488); }
+.mp-hc-b.now i { background: linear-gradient(180deg, #3ddc84, #3ddc8488); } .mp-hc-b.now.zero i { height: 8px !important; } .mp-hc-x small.now { color: #3ddc84; font-weight: 700; } :root[data-theme="light"] .mp-hc-x small.now { color: #12803f; }
 .mp-hc-b.hov i, .mp-hc-b:focus-visible i { filter: brightness(1.35); box-shadow: 0 0 0 2px rgb(255 255 255 / .35); }
 .mp-hc-x { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 5px; margin-top: 6px; } .mp-hc-x small { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .mp-cols2 { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 14px; }
