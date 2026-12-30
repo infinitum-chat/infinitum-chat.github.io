@@ -1,0 +1,44 @@
+/* De pagina /feed: de Feed bekijken zonder account. Alles van de Feed zelf staat in styles.css; hier alleen de balk erboven en het venster om een account te maken. */
+body.gf { display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100vh; height: 100dvh; }
+.gf-main { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
+.gf-kop { position: relative; z-index: 5; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 14px; padding: calc(10px + env(safe-area-inset-top, 0px)) 22px 10px; border-bottom: 1px solid var(--line); background: rgb(9 12 30 / .82); }
+:root[data-theme="light"] .gf-kop { background: rgb(246 246 252 / .94); }
+.gf-logo { justify-self: start; } .gf-logo img { display: block; width: auto; height: 30px; }
+.gf-tabs { display: flex; gap: 4px; }
+.gf-tabs button { padding: 10px 18px; border: 0; border-radius: 12px; background: none; color: var(--muted); font-size: 15.5px; font-weight: 650; transition: color .2s, background .2s; }
+.gf-tabs button:hover { color: var(--text); }
+.gf-tabs .aan { color: var(--text); background: rgb(127 127 160 / .18); }
+.gf-re { display: flex; align-items: center; gap: 8px; justify-self: end; }
+.gf-re .fd-gt { display: grid; place-items: center; flex: none; width: 42px; height: 42px; padding: 0; border: 0; border-radius: 12px; background: none; color: var(--text); } .gf-re .fd-gt:hover { background: rgb(127 127 160 / .14); } .gf-re .fd-gt.uit { color: var(--muted); }
+.gf-re { position: relative; } .gf-re .fd-gp { top: calc(100% + 8px); right: 0; }
+.gf-re a { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 16px; border-radius: 12px; color: var(--text); font-weight: 650; font-size: 15px; text-decoration: none; white-space: nowrap; }
+.gf-re a:hover { background: rgb(127 127 160 / .14); }
+.gf-re a.vol { background: var(--p); color: #fff; }
+.gf-re a.vol:hover { filter: brightness(1.1); }
+.gf .fd-voet .ghost { text-decoration: none; }
+
+/* het venster */
+.gf-acc { display: grid; justify-items: center; gap: 10px; padding: 14px 6px 4px; text-align: center; }
+.gf-acc img { width: 62px; height: 62px; margin-bottom: 4px; border-radius: 18px; }
+.gf-acc h3 { margin: 0; font-size: 23px; }
+.gf-acc p { max-width: 30ch; margin: 0; color: var(--muted); font-size: 16px; line-height: 1.5; text-wrap: balance; }
+.gf-acc > div { display: grid; gap: 8px; width: 100%; margin-top: 12px; }
+.gf-acc > div a { display: grid; place-items: center; min-height: 48px; border-radius: 14px; color: var(--text); font-size: 16px; font-weight: 700; text-decoration: none; background: rgb(127 127 160 / .16); }
+.gf-acc > div a.vol { background: var(--p); color: #fff; }
+.gf-acc > div a:hover { filter: brightness(1.1); }
+dialog.gf-dlg { width: min(390px, calc(100vw - 28px)); }
+.gf-dlg .icon-btn { position: absolute; top: 12px; right: 12px; }
+.gf-dicht { margin: auto; padding: 30px 22px; text-align: center; }
+.gf-dicht h1 { margin: 0 0 8px; font-size: 27px; }
+.gf-dicht p { margin: 0 auto 20px; max-width: 36ch; color: var(--muted); font-size: 16px; line-height: 1.5; }
+.gf-dicht :is(a, button) { display: inline-flex; align-items: center; min-height: 46px; padding: 0 22px; border: 0; border-radius: 14px; background: var(--p); color: #fff; font-size: 16px; font-weight: 700; text-decoration: none; }
+/* reageren kan niet: een knop op de plek van het invoerveld */
+.fd-gast { width: 100%; min-height: 46px; padding: 0 16px; border: 1px solid var(--line); border-radius: 14px; background: rgb(127 127 160 / .12); color: var(--muted); text-align: left; }
+@media (min-width: 801px) { .gf .fd > .fd-tabs { display: none; } }
+@media (max-width: 800px) {
+  .gf-kop { grid-template-columns: 1fr auto; gap: 8px; padding: calc(7px + env(safe-area-inset-top, 0px)) 12px 7px; }
+  .gf-tabs, .gf-re > .fd-gt, .gf-re > .fd-gp { display: none; }
+  .gf-re { gap: 2px; } .gf-re a { min-height: 38px; padding: 0 12px; font-size: 14.5px; }
+  .gf-logo img { height: 24px; }
+}
+@media (max-width: 350px) { .gf-logo img { height: 20px; } .gf-re a { padding: 0 9px; } }
