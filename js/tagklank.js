@@ -1,5 +1,5 @@
 /* Tag: geluidjes en muziek. Alles wordt hier gemaakt met Web Audio, er zijn geen bestanden bij. Muziek en geluidjes hebben elk hun eigen volume (0 tot 100). */
-import { ls } from './quizui.js?v=1.0.32';
+import { ls } from './quizui.js?v=1.0.33';
 const K_ = 'infinitum-tag-volume'; let ac = null, uit = null, kn = null, ma = null, ruis = null; export const volume = (k) => { const n = Number(ls.get(K_, {})?.[k] ?? (k === 'muziek' ? 45 : 65)); return n >= 0 && n <= 100 ? n : 60; };
 const stand = (k) => (volume(k) / 60) ** 1.5; export const zetVolume = (k, n) => { ls.set(K_, { ...ls.get(K_, {}), [k]: n }); if (ac) (k === 'muziek' ? ma : kn).gain.setTargetAtTime(stand(k), ac.currentTime, .03); };
 function aan() { try { if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); uit = ac.createDynamicsCompressor(); uit.connect(ac.destination); kn = ac.createGain(); kn.gain.value = stand('geluid'); kn.connect(uit); ma = ac.createGain(); ma.gain.value = stand('muziek'); ma.connect(uit); ruis = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = ruis.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } if (ac.state === 'suspended') ac.resume().catch(() => {}); return ac; } catch { return null; } }
@@ -26,6 +26,7 @@ const L = {
   ruimte: { bpm: 118, g: 246.9, ak: [[0, 7, 11], [9, 12, 16], [4, 7, 11], [5, 9, 12]], m: [0, 2, 3, 2, 1, 2, 3, 2, 0, 1, 3, 1, 2, 1, 3, -1], s: 'sine' }
 };
 let bus = null, tm = 0, nu = '', haast = 1;
+export const maak = { n, r, aan, get ac() { return ac; }, get kn() { return kn; }, get ruis() { return ruis; } };   // de bouwstenen, ook voor Mayday Madness
 export const muziek = {
   speel(w) { if (nu === w && bus) return; this.stop(); nu = w; if (!L[w] || !aan()) return; const X = L[w], B = bus = ac.createGain(); B.gain.value = .0001; B.gain.exponentialRampToValueAtTime(.62, ac.currentTime + .8); B.connect(ma); let s = 0, vg = ac.currentTime + .1; haast = 1;
     const plan = () => { if (bus !== B) return; if (vg < ac.currentTime - .5) vg = ac.currentTime + .05; while (vg < ac.currentTime + .3) { const T = 60 / X.bpm / 2 / haast, a = X.ak[Math.floor(s / 8) % 4].map((h) => X.g * 2 ** (h / 12)), x = s % 8, t = Math.max(0, vg - ac.currentTime), i = X.m[(s + (Math.floor(s / 32) % 2) * 3) % 16]; if (!document.hidden && volume('muziek')) { const vl = X.s === 'sine' ? .09 : X.s === 'triangle' ? .07 : .026; if (x % 2 === 0) n(a[0] / 2 * (x === 6 ? 1.5 : 1), t, T * 1.5, .15, { soort: 'triangle', doel: B }); if (i >= 0) n(i === 3 ? a[0] * 2 : a[i], t, T * .95, vl, { soort: X.s, doel: B }); if (x % 4 === 2) { for (const f of a) n(f, t, .12, .02, { soort: 'square', doel: B }); if (w !== 'lobby') r(t, .09, .09, 1900, 0, 'bandpass', B); } if (w !== 'lobby' && x % 4 === 0) n(120, t, .14, .2, { soort: 'sine', naar: 45, doel: B }); r(t, .03, x % 2 ? .02 : .034, 8000, 0, 'highpass', B); } vg += T; s++; } tm = setTimeout(plan, 90); }; plan(); },

@@ -1,16 +1,17 @@
 /* Infinitum service worker: offline-start, cache en pushmeldingen (werkt ook als de app dicht is) */
-const VERSION = 'infinitum-test-v2.2.464';   // testversie (/test): eigen cachenaam
+const VERSION = 'infinitum-test-v2.2.466';   // testversie (/test): eigen cachenaam
 // alleen wat je nodig hebt om te starten; de rest (editor, beheer, talen, achtergronden, grapjes) komt erbij zodra je het gebruikt
 const SHELL = [
-  './', 'site/landing.css?v=12', 'site/landing.js?v=42', 'site/demo.js?v=4', 'site/lang.js?v=1', 'js/eendgeluid.js?v=1.0.1', 'index.html', 'web.html', 'upgrade.html', 'styles.css?v=2.2.344t', 'js/app.js?v=2.2.448t', 'js/gifav.js?v=1.0.0', 'js/melding.js?v=1.0.44', 'js/zeker.js?v=1.0.41', 'js/tekstmaat.js?v=1.0.0', 'js/feed.js?v=1.0.69',
-  'games/tag/', 'games/tag/tag.css?v=1.0.5', 'games/tag/pop1.svg?v=1', 'games/tag/pop2.svg?v=1', 'games/tag/pop3.svg?v=1', 'js/tag.js?v=1.0.19', 'js/tagnet.js?v=1.0.16', 'js/tagspeel.js?v=1.0.18', 'js/tagspel.js?v=1.0.3', 'js/tagbaan.js?v=1.0.3', 'js/tagbot.js?v=1.0.3', 'js/tagachter.js?v=1.0.10', 'js/tagteken.js?v=1.0.17', 'js/tagpop.js?v=1.0.16', 'js/tagklank.js?v=1.0.16',
-  'js/speltab.js?v=1.0.36', 'js/spellen.js?v=1.0.24', 'feed/', 'feed/feed.css?v=1.0.1', 'js/feedgast.js?v=1.0.6', 'games/quiz/', 'games/quiz/quiz.css?v=1.0.12', 'js/quiz.js?v=1.0.34', 'js/quizui.js?v=1.0.32', 'js/quiznet.js?v=1.0.32', 'js/quizmaak.js?v=1.0.33', 'js/quizfoto.js?v=1.0.3', 'js/quizspel.js?v=1.0.34', 'js/quizpop.js?v=1.0.32', 'js/quizsamen.js?v=1.0.30', 'js/quizsnel.js?v=1.0.31', 'js/quizklank.js?v=1.0.31', 'js/quizvolume.js?v=1.0.24', 'js/quizgeluid.js?v=1.0.32', 'js/quizqr.js?v=1.0.0',
-  'js/feedvid.js?v=1.0.59', 'js/feedveeg.js?v=1.0.0', 'js/wachtrij.js?v=1.0.0', 'js/feedplus.js?v=1.0.57', 'js/feedzoek.js?v=1.0.46', 'js/feedsamen.js?v=1.0.57', 'js/feedpop.js?v=1.0.37', 'js/feedhype.js?v=1.0.28','js/feedcijfers.js?v=1.0.21', 'js/feedleeg.js?v=1.0.17', 'js/video.js?v=1.0.50', 'js/jam.js?v=1.0.62', 'js/shoppg.js?v=1.0.76', 'js/lbpg.js?v=1.0.75', 'js/invpg.js?v=1.0.75',
-  'js/ailog.js?v=1.0.74', 'js/aitek.js?v=1.0.0', 'js/quests.js?v=1.0.79', 'js/ideeen.js?v=1.0.41', 'js/giveaways.js?v=1.0.78', 'js/firebase.js?v=1.0.19', 'js/db.js?v=1.0.33', 'js/pb.js?v=2.2.11', 'js/i18n.js?v=1.0.112', 'js/langui.js?v=1.0.98', 'js/spraak.js?v=1.0.86',
-  'js/status.js?v=1.0.12', 'js/flits.js?v=1.0.0', 'js/legal.js?v=1.2.100', 'js/admin-tools.js?v=2.0.74', 'js/maakscherm.js?v=1.0.68', 'js/verhaal.js?v=1.0.73', 'js/streakr.js?v=2.3.126', 'js/lastfm.js?v=2.4.145', 'js/games.js?v=1.0.109', 'js/musicprofile.js?v=1.3.105',
-  'js/player.js?v=1.0.112', 'js/call.js?v=2.4.109', 'js/camera.js?v=2.4.101', 'js/sfx.js?v=2.4.4', 'js/arrow-menu.js?v=2.4.3', 'js/pip.js?v=2.4.101', 'js/herlaad.js?v=1.0.11', 'js/dock.js?v=2.0.108', 'js/fs-idle.js?v=2.4.2', 'js/fs.js?v=2.4.2',
-  'js/share-quality.js?v=2.4.98', 'js/voice.js?v=2.4.109', 'js/tickets.js?v=1.2.107', 'js/forum.js?v=1.3.105', 'js/polls.js?v=1.2.118', 'js/sched.js?v=1.2.115', 'js/gif.js?v=1.2.117', 'js/embed.js?v=2.4.104', 'js/zoom.js?v=1.2.21',
-  'js/volume.js?v=1.3.102', 'js/echo-guard.js?v=1.3.102', 'js/macgeluid.js?v=1.0.14', 'js/audio-fx.js?v=1.3.102', 'js/audio-settings.js?v=1.3.102', 'js/dj.js?v=2.0.101', 'js/emoji.js?v=1.2.115', 'manifest.webmanifest', 'manifest-xm.webmanifest',
+  './', 'site/landing.css?v=13', 'site/landing.js?v=42', 'site/demo.js?v=4', 'site/lang.js?v=1', 'js/eendgeluid.js?v=1.0.1', 'index.html', 'web.html', 'upgrade.html', 'styles.css?v=2.2.346t', 'js/app.js?v=2.2.450t', 'js/gifav.js?v=1.0.0', 'js/melding.js?v=1.0.45', 'js/zeker.js?v=1.0.42', 'js/tekstmaat.js?v=1.0.0', 'js/feed.js?v=1.0.70',
+  'games/mayday/', 'games/mayday/mayday.css?v=1.0.0', 'games/mayday/vlieger.svg?v=1', 'games/mayday/wolk.svg?v=1', 'js/mayday.js?v=1.0.0', 'js/maydayregels.js?v=1.0.0', 'js/maydayvlucht.js?v=1.0.0', 'js/maydayteken.js?v=1.0.0', 'js/maydaytekst.js?v=1.0.0', 'js/maydayklus.js?v=1.0.0', 'js/maydayklank.js?v=1.0.0', 'js/maydayspeel.js?v=1.0.0',
+  'games/tag/', 'games/tag/tag.css?v=1.0.5', 'games/tag/pop1.svg?v=1', 'games/tag/pop2.svg?v=1', 'games/tag/pop3.svg?v=1', 'js/tag.js?v=1.0.20', 'js/tagnet.js?v=1.0.17', 'js/tagspeel.js?v=1.0.19', 'js/tagspel.js?v=1.0.3', 'js/tagbaan.js?v=1.0.3', 'js/tagbot.js?v=1.0.3', 'js/tagachter.js?v=1.0.11', 'js/tagteken.js?v=1.0.18', 'js/tagpop.js?v=1.0.17', 'js/tagklank.js?v=1.0.17',
+  'js/speltab.js?v=1.0.37', 'js/spellen.js?v=1.0.25', 'feed/', 'feed/feed.css?v=1.0.1', 'js/feedgast.js?v=1.0.7', 'games/quiz/', 'games/quiz/quiz.css?v=1.0.12', 'js/quiz.js?v=1.0.35', 'js/quizui.js?v=1.0.33', 'js/quiznet.js?v=1.0.33', 'js/quizmaak.js?v=1.0.34', 'js/quizfoto.js?v=1.0.4', 'js/quizspel.js?v=1.0.35', 'js/quizpop.js?v=1.0.33', 'js/quizsamen.js?v=1.0.31', 'js/quizsnel.js?v=1.0.32', 'js/quizklank.js?v=1.0.32', 'js/quizvolume.js?v=1.0.25', 'js/quizgeluid.js?v=1.0.33', 'js/quizqr.js?v=1.0.0',
+  'js/feedvid.js?v=1.0.60', 'js/feedveeg.js?v=1.0.0', 'js/wachtrij.js?v=1.0.0', 'js/feedplus.js?v=1.0.58', 'js/feedzoek.js?v=1.0.47', 'js/feedsamen.js?v=1.0.58', 'js/feedpop.js?v=1.0.38', 'js/feedhype.js?v=1.0.29','js/feedcijfers.js?v=1.0.22', 'js/feedleeg.js?v=1.0.18', 'js/video.js?v=1.0.51', 'js/jam.js?v=1.0.63', 'js/shoppg.js?v=1.0.77', 'js/lbpg.js?v=1.0.76', 'js/invpg.js?v=1.0.76',
+  'js/ailog.js?v=1.0.75', 'js/aitek.js?v=1.0.0', 'js/quests.js?v=1.0.80', 'js/ideeen.js?v=1.0.42', 'js/giveaways.js?v=1.0.79', 'js/firebase.js?v=1.0.19', 'js/db.js?v=1.0.33', 'js/pb.js?v=2.2.11', 'js/i18n.js?v=1.0.114', 'js/langui.js?v=1.0.99', 'js/spraak.js?v=1.0.87',
+  'js/status.js?v=1.0.13', 'js/flits.js?v=1.0.0', 'js/legal.js?v=1.2.101', 'js/admin-tools.js?v=2.0.75', 'js/maakscherm.js?v=1.0.69', 'js/verhaal.js?v=1.0.74', 'js/streakr.js?v=2.3.127', 'js/lastfm.js?v=2.4.146', 'js/games.js?v=1.0.110', 'js/musicprofile.js?v=1.3.106',
+  'js/player.js?v=1.0.113', 'js/call.js?v=2.4.110', 'js/camera.js?v=2.4.102', 'js/sfx.js?v=2.4.4', 'js/arrow-menu.js?v=2.4.3', 'js/pip.js?v=2.4.102', 'js/herlaad.js?v=1.0.12', 'js/dock.js?v=2.0.109', 'js/fs-idle.js?v=2.4.2', 'js/fs.js?v=2.4.2',
+  'js/share-quality.js?v=2.4.99', 'js/voice.js?v=2.4.110', 'js/tickets.js?v=1.2.108', 'js/forum.js?v=1.3.106', 'js/polls.js?v=1.2.119', 'js/sched.js?v=1.2.116', 'js/gif.js?v=1.2.118', 'js/embed.js?v=2.4.105', 'js/zoom.js?v=1.2.21',
+  'js/volume.js?v=1.3.103', 'js/echo-guard.js?v=1.3.103', 'js/macgeluid.js?v=1.0.15', 'js/audio-fx.js?v=1.3.103', 'js/audio-settings.js?v=1.3.103', 'js/dj.js?v=2.0.102', 'js/emoji.js?v=1.2.116', 'manifest.webmanifest', 'manifest-xm.webmanifest',
   'js/pwa-icon.js?v=1.0.0', 'assets/favicon.svg', 'assets/favicon-plus.svg', 'assets/favicon-prime.svg', 'assets/streakr-flame.svg', 'assets/infinitum-logo.svg', 'assets/infinitum-logo-plus.svg',
   'assets/infinitum-logo-prime.svg', 'assets/logo-dark.svg', 'assets/hero-background.svg', 'assets/icons/icon-192.png'
 ];
@@ -67,7 +68,7 @@ self.addEventListener('fetch', (e) => {
   if (same) {
     e.respondWith(
       fetch(req, { cache: 'no-cache' }).then((res) => { if (res.ok) { const c = res.clone(); caches.open(VERSION).then((ch) => ch.put(req, c)); } return res; })   // v1.0.45: 'no-cache' = altijd bij de server nagaan of er iets nieuws is, dus ook op een telefoon (zonder Ctrl+Shift+R) nooit een oude versie uit de HTTP-cache van de browser
-        .catch(() => caches.match(req).then((r) => r || (req.mode === 'navigate' ? caches.match(/\/games\/quiz\/?$/.test(url.pathname) ? 'games/quiz/' : /\/games\/tag\/?$/.test(url.pathname) ? 'games/tag/' : /^\/feed\/?$/.test(url.pathname) ? 'feed/' : /\/web(\.html)?$/.test(url.pathname) ? 'web.html' : 'index.html') : undefined)))
+        .catch(() => caches.match(req).then((r) => r || (req.mode === 'navigate' ? caches.match(/\/games\/quiz\/?$/.test(url.pathname) ? 'games/quiz/' : /\/games\/tag\/?$/.test(url.pathname) ? 'games/tag/' : /\/games\/mayday\/?$/.test(url.pathname) ? 'games/mayday/' : /^\/feed\/?$/.test(url.pathname) ? 'feed/' : /\/web(\.html)?$/.test(url.pathname) ? 'web.html' : 'index.html') : undefined)))
     );
     return;
   }
@@ -90,7 +91,7 @@ const VAST = {   // teksten die alleen in een pushmelding voorkomen
   'Infinitum testpush': 'Infinitum test push', 'Werkt! Zo komen echte meldingen binnen.': 'It works! This is what real notifications look like.', 'Je hebt nog 1 ongelezen bericht open staan.': 'You still have 1 unread message.',
   'vraagt Infinitum Prime aan': 'is requesting Infinitum Prime', 'vraagt Infinitum+ aan': 'is requesting Infinitum+'
 };
-try { importScripts('js/lang/eends.js?v=1.0.90'); } catch { /* dan blijven meldingen in het Eends gewoon Nederlands */ }
+try { importScripts('js/lang/eends.js?v=1.0.92'); } catch { /* dan blijven meldingen in het Eends gewoon Nederlands */ }
 async function vertaal(p) {
   const hit = await caches.open('infinitum-taal').then((c) => c.match('/taal.json')); if (!hit) return;
   const eig = (o, k) => (Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined), W = await hit.json(), D = W.d || {}, tag = String(p.tag || ''), K = W.l === 'eend' ? self.__INF_KWEK && self.__INF_KWEK.kwek : null; if (W.l === 'eend' && !K) return;

@@ -1,13 +1,14 @@
-import { _t } from './i18n.js?v=1.0.112';
+import { _t } from './i18n.js?v=1.0.114';
 /* Games: de lijst met games van Infinitum zelf en de pagina erbij (pb390).
    Een nieuwe game: hier een regel in EIGEN (naam, tekst, klasse met de kleuren in styles.css, tekening) en op de server een regel in lib/spellen390.js.
    Bovenaan staan hooguit drie games: gekozen in Admin, het meest gespeeld door iedereen, en wat je zelf het laatst speelde. Is dat dezelfde game, dan staat hij er één keer.
    Zolang er maar één game is, zie je alleen die, zonder labels. De lijst "Alle games" komt er pas onder als er meer games zijn dan er bovenaan passen. */
-const blokken = (l) => l.map((x) => ({ t: x })), beeld = (l) => l.map((x) => ({ s: 'games/tag/' + x + '.svg?v=1' }));
+const blokken = (l) => l.map((x) => ({ t: x })), beeld = (l, m = 'tag') => l.map((x) => ({ s: 'games/' + m + '/' + x + '.svg?v=1' }));
 const stuk = (h, a) => (a?.s ? h('i', {}, h('img', { src: a.s, alt: '', draggable: false })) : h('i', { text: a?.t ?? a }));
 export const EIGEN = {
   quiz: { naam: () => _t('Quiz'), tekst: () => _t('Maak een quiz en speel hem samen. Meedoen kan met een code, ook zonder account.'), kl: 'gm-quiz', art: blokken(['A', 'B', 'C', 'D', '?', '♪']), ic: ['A', 'B', 'C', 'D'] },
-  tag: { naam: () => _t('Tag'), tekst: () => _t('Ren, spring en blijf uit de buurt van de tikker. Met 2 tot 8 spelers.'), kl: 'gm-tag', art: beeld(['pop1', 'pop2', 'pop3']), ic: beeld(['pop1']) }
+  tag: { naam: () => _t('Tag'), tekst: () => _t('Ren, spring en blijf uit de buurt van de tikker. Met 2 tot 8 spelers.'), kl: 'gm-tag', art: beeld(['pop1', 'pop2', 'pop3']), ic: beeld(['pop1']) },
+  mayday: { naam: () => _t('Mayday Madness'), tekst: () => _t('Vlieg, los onderweg elk probleem op en land veilig. Alleen of met hooguit 4 spelers.'), kl: 'gm-mayday', art: beeld(['vlieger', 'wolk', 'wolk'], 'mayday'), ic: beeld(['vlieger'], 'mayday') }
 };
 const isEigen = (k) => typeof k === 'string' && k.startsWith('inf:');
 export const eigenVan = (k) => (isEigen(k) && Object.prototype.hasOwnProperty.call(EIGEN, k.slice(4)) ? EIGEN[k.slice(4)] : null);
