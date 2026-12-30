@@ -33,7 +33,7 @@ contextBridge.exposeInMainWorld('infinitumDesktop', {
   pipFullscreen: (on) => ipcRenderer.send('pip-fullscreen', !!on),
   // 1.1.24: het venster zelf volledig scherm (de website toont het element dan over het hele venster), en horen als je het zelf verlaat
   setFullscreen: (on) => ipcRenderer.send('set-fullscreen', !!on),
-  // 1.1.37: herladen tijdens een gesprek: hetzelfde scherm of venster weer delen zonder keuzevenster. true = het eerstvolgende schermdelen kiest dat zelf
+  // 1.1.38: herladen tijdens een gesprek: hetzelfde scherm of venster weer delen zonder keuzevenster. true = het eerstvolgende schermdelen kiest dat zelf
   shareAgain: (id) => ipcRenderer.invoke('share-again', String(id || '')),
   onFullscreenLeft: (cb) => { ipcRenderer.on('fullscreen-left', () => { try { cb(); } catch (e) {} }); },
   // 1.1.12: kan het geluid van de computer mee met schermdelen? Windows altijd; Mac vanaf macOS 15 (via het keuzevenster van macOS)
