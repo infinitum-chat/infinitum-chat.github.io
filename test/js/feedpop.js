@@ -1,7 +1,7 @@
-import { _t } from './i18n.js?v=1.0.111';
+import { _t } from './i18n.js?v=1.0.112';
 import { zrect, zvw, zvh } from './zoom.js?v=1.2.21';
-import { createEmojiPicker, ICON as EM_IC } from './emoji.js?v=1.2.114';
-import { zeker } from './zeker.js?v=1.0.40';
+import { createEmojiPicker, ICON as EM_IC } from './emoji.js?v=1.2.115';
+import { zeker } from './zeker.js?v=1.0.41';
 
 /* Drie kleine dingen voor de Feed (js/feed.js):
    1. popup      het kleine venstertje bij een knop: wie iets herplaatste of leuk vindt, volgers en volgend. Zelfde soort popup als bij het plusje.

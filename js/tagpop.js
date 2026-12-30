@@ -1,7 +1,7 @@
 /* Tag: de poppetjes. Een poppetje is "<vorm>.<kleur>.<gezicht>.<hoed>". Alles is zelf getekend, in dezelfde stijl als de poppetjes van de quiz.
    Wat je nog moet vrijspelen staat in VRIJ; op de server staat dezelfde lijst (lib/tag394.js), want die kijkt of je het echt hebt. */
-import { _t } from './i18n.js?v=1.0.111';
-import { h, IC } from './quizui.js?v=1.0.31';
+import { _t } from './i18n.js?v=1.0.112';
+import { h, IC } from './quizui.js?v=1.0.32';
 export const D = '#1b1f45', KL = ['#7ed957', '#ff6f6f', '#ffb938', '#4facff', '#ff85c8', '#a184ff', '#33c9b5', '#b4bfd6', '#ff8a3d', '#ffd84d']; const Wt = '#fff';
 const lijf = '<path d="M50 24c22 0 33 15 33 36 0 20-12 30-33 30S17 80 17 60c0-21 11-36 33-36z"/>', wit = (d) => `<path d="${d}" fill="${Wt}"/>`;
 /* a = achter het lijf, l = lijf en wat erop zit, o = [midden, hoogte, afstand] van de ogen, m = hoogte van de mond, h = [x, y, schaal] van de hoed */
