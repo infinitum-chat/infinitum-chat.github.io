@@ -1,8 +1,8 @@
 /* Quiz: poppetjes, je profiel en stijlen. De server bewaart van een poppetje alleen een code. Alles is zelf getekend; het tekenen zelf en het kiezen gebeurt in js/tagpop.js. */
-import { _t } from './i18n.js?v=1.0.101';
-import { h, ls, nr, toast, venster } from './quizui.js?v=1.0.22';
-import { IK, api } from './quiznet.js?v=1.0.22';
-import { D, KL, SOORT, VRIJ, teken, popKies } from './tagpop.js?v=1.0.6';
+import { _t } from './i18n.js?v=1.0.103';
+import { h, ls, nr, toast, venster } from './quizui.js?v=1.0.23';
+import { IK, api } from './quiznet.js?v=1.0.23';
+import { D, KL, SOORT, VRIJ, teken, popKies } from './tagpop.js?v=1.0.7';
 /* de dertien van de quiz zelf, in de vorm die js/tagpop.js tekent (l = lijf, o = ogen, m en b = mond, h = hoed, z = zonder wangen). Daarna komen die van Tag */
 const W = '#fff', voet = '<path d="M34 88v5M66 88v5" stroke-width="9"/>', lijf = '<path d="M50 24c22 0 33 15 33 36 0 20-12 29-33 29S17 80 17 60c0-21 11-36 33-36z"/>', lijn = (d, w = 2.6) => `<path d="${d}" fill="none" stroke-width="${w}"/>`;
 const Q = [
@@ -63,4 +63,6 @@ export const vrijV = (l) => h('div', { class: 'sp-vrij' }, h('b', { text: _t('Vr
 /* de stijlen waar de maker uit kiest */
 export const STIJL = () => [['quiz', _t('Kleurrijk'), _t('Grote gekleurde vlakken')], ['speel', _t('Speelveld'), _t('Vrolijk en licht')], ['show', _t('Showpodium'), _t('Donker, met spots')], ['avond', _t('Quizavond'), _t('Warm, met een gordijn')], ['inf', _t('Infinitum'), _t('Rustig, zoals de app')]];
 export const mini = (s) => h('span', { class: 'mini', 'data-mini': s, 'aria-hidden': 'true' }, h('b'), h('i', { class: 'k0' }), h('i', { class: 'k1' }), h('i', { class: 'k2' }), h('i', { class: 'k3' }));
+/* pb403: het thema kies je elke keer bij het starten; er staat er dus nog geen een aan */
+export const themaK = (kies) => { const l = h('div', { class: 'st-l', role: 'radiogroup', 'aria-label': _t('Thema') }, STIJL().map(([s, n, u]) => h('button', { type: 'button', role: 'radio', title: u, 'aria-checked': 'false', onclick: (e) => { l.classList.remove('mis'); kies(s); for (const b of l.children) { const a = b === e.currentTarget; b.classList.toggle('aan', a); b.setAttribute('aria-checked', String(a)); } } }, mini(s), h('b', { text: n })))); return l; };
 export const zetStijl = (s) => { document.body.dataset.stijl = s; };
