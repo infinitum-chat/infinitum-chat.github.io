@@ -1,9 +1,9 @@
 /* Mayday Madness: de klusjes om iets te repareren. Allemaal kort (een paar tellen) en te doen met muis, vinger of toetsen.
    klus(soort, zaad, klaar, wat) geeft { el, stop }; klaar() als het gelukt is. */
-import { _t } from './i18n.js?v=1.0.114';
-import { h } from './quizui.js?v=1.0.33';
+import { _t } from './i18n.js?v=1.0.115';
+import { h } from './quizui.js?v=1.0.34';
 import { los } from './maydayvlucht.js?v=1.0.0';
-import { klank } from './maydayklank.js?v=1.0.0';
+import { klank } from './maydayklank.js?v=1.0.1';
 const NS = 'http://www.w3.org/2000/svg', s_ = (t, a, ...k) => { const e = document.createElementNS(NS, t); for (const [x, v] of Object.entries(a || {})) e.setAttribute(x, v); e.append(...k); return e; }, INK = '#1b1f45', KL = ['#ff5a4f', '#3d8bff', '#ffd23f', '#35c26b', '#9b6bff'];
 const hussel = (l, z) => { const u = [...l]; for (let i = u.length - 1; i > 0; i--) { const j = Math.floor(los(z, i, 5) * (i + 1)); [u[i], u[j]] = [u[j], u[i]]; } return u; };
 export const UITLEG = () => ({ volgorde: _t('Onthoud de volgorde en doe hem na.'), blussen: _t('Houd ingedrukt en spuit de vlammen uit.'), plakken: _t('Houd elk lek ingedrukt tot het dicht is.'), pompen: _t('Druk als het streepje in het groene vak is.'), draden: _t('Verbind de draden met dezelfde kleur.'), poetsen: _t('Veeg het hele vlak schoon.'), buizen: _t('Draai de buizen tot de olie erdoor kan.'), blokken: _t('Zet de dozen op volgorde, van klein naar groot. Wissel er steeds twee.'), hart: _t('Druk als de ring precies past. Zo adem je samen rustig.'), praten: _t('Zeg iets waar iedereen rustig van wordt.'), zoeken: _t('Tik drie keer op het beest.') });

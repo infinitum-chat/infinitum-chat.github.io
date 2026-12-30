@@ -1,5 +1,5 @@
 /* Mayday Madness: geluid. Alles wordt gemaakt met Web Audio (zie js/tagklank.js voor de basis en het volume); de motor en de wind lopen door zolang je vliegt. */
-import { maak, volume } from './tagklank.js?v=1.0.17';
+import { maak, volume } from './tagklank.js?v=1.0.18';
 const { n, r } = maak; let laatst = {};
 const T4 = [330, 415, 494, 659];
 const K = {

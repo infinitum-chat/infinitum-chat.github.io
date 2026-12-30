@@ -1,5 +1,5 @@
-import { _t, _x } from './i18n.js?v=1.0.114';
-import { EIGEN, createPagina } from './spellen.js?v=1.0.25';
+import { _t, _x } from './i18n.js?v=1.0.115';
+import { EIGEN, createPagina } from './spellen.js?v=1.0.26';
 /* Het tabblad Games (pb377): Quiz, Tag (pb394) en Mayday Madness (pb412). Elk spel is een eigen pagina (games/quiz/, games/tag/ en games/mayday/); in de app staat die in een vak, zodat bellen
    en meldingen gewoon doorlopen. Dat vak praat met de server via __infQuiz hieronder, want de app is al ingelogd.
    Wie het tabblad ziet, staat in Admin -> Games. Kent de server /api/quiz nog niet, dan is er niets van te zien. */
@@ -50,7 +50,7 @@ export function createSpel(X) {
   const PF = new Map();
   function profiel(uid) {
     if (!st.aan) return null; const el = h('div', { class: 'pf-sec pf-mm', hidden: true });
-    const zet = async (m) => { if (!m) return; const T = await import('./maydaytekst.js?v=1.0.0'), P = T.PR(), l = m.pr.filter((k) => P[k]); el.replaceChildren(h('h4', { text: _t('Mayday Madness') }), h('p', { class: 'hint', text: [m.land === 1 ? _t('1 landing') : _t('{0} landingen', m.land), _t('beste landing {0}%', m.best)].join(' · ') }), ...(l.length ? [h('div', { class: 'chips' }, ...l.slice(-3).reverse().map((k) => h('span', { class: 'chip', text: P[k][0], title: P[k][1] })), l.length > 3 ? h('span', { class: 'chip', text: '+' + (l.length - 3) }) : null)] : [])); el.hidden = false; };
+    const zet = async (m) => { if (!m) return; const T = await import('./maydaytekst.js?v=1.0.1'), P = T.PR(), l = m.pr.filter((k) => P[k]); el.replaceChildren(h('h4', { text: _t('Mayday Madness') }), h('p', { class: 'hint', text: [m.land === 1 ? _t('1 landing') : _t('{0} landingen', m.land), _t('beste landing {0}%', m.best)].join(' · ') }), ...(l.length ? [h('div', { class: 'chips' }, ...l.slice(-3).reverse().map((k) => h('span', { class: 'chip', text: P[k][0], title: P[k][1] })), l.length > 3 ? h('span', { class: 'chip', text: '+' + (l.length - 3) }) : null)] : [])); el.hidden = false; };
     const c = PF.get(uid); if (c) zet(c.m); if (!c || Date.now() - c.at > 60000) X.pbCall('/api/mayday', { action: 'profiel', uid }).then((r) => { PF.set(uid, { m: r.m, at: Date.now() }); if (JSON.stringify(c?.m) !== JSON.stringify(r.m)) zet(r.m); }, () => { PF.set(uid, { m: null, at: Date.now() + 6e5 }); }); return el;
   }
   /* ---------- Admin -> Games ---------- */
