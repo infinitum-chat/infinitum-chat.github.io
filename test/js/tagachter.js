@@ -1,6 +1,6 @@
 /* Tag: de achtergronden en de blokken van de zes banen. Alles is zelf getekend; wat zacht beweegt (wolken, golven, tandwielen) zit in b en e. */
 import { W, H, T, KOL, RIJ } from './tagbaan.js?v=1.0.3';
-import { D } from './tagpop.js?v=1.0.13';
+import { D } from './tagpop.js?v=1.0.14';
 const TAU = Math.PI * 2;
 const toeval = (n) => { let a = n * 9301 + 49297; return () => ((a = (a * 9301 + 49297) % 233280) / 233280); };
 const hx = (k) => [1, 3, 5].map((i) => parseInt(k.slice(i, i + 2), 16));
