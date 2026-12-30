@@ -1,14 +1,14 @@
-import { _t } from './i18n.js?v=1.0.115';
+import { _t } from './i18n.js?v=1.0.116';
 /* Games: de lijst met games van Infinitum zelf en de pagina erbij (pb390).
    Een nieuwe game: hier een regel in EIGEN (naam, tekst, klasse met de kleuren in styles.css, tekening) en op de server een regel in lib/spellen390.js.
    Bovenaan staan hooguit drie games: gekozen in Admin, het meest gespeeld door iedereen, en wat je zelf het laatst speelde. Is dat dezelfde game, dan staat hij er één keer.
    Zolang er maar één game is, zie je alleen die, zonder labels. De lijst "Alle games" komt er pas onder als er meer games zijn dan er bovenaan passen. */
-const blokken = (l) => l.map((x) => ({ t: x })), beeld = (l, m = 'tag') => l.map((x) => ({ s: 'games/' + m + '/' + x + '.svg?v=1' }));
+const blokken = (l) => l.map((x) => ({ t: x })), beeld = (l, m = 'tag', v = 1) => l.map((x) => ({ s: 'games/' + m + '/' + x + '.svg?v=' + v }));
 const stuk = (h, a) => (a?.s ? h('i', {}, h('img', { src: a.s, alt: '', draggable: false })) : h('i', { text: a?.t ?? a }));
 export const EIGEN = {
   quiz: { naam: () => _t('Quiz'), tekst: () => _t('Maak een quiz en speel hem samen. Meedoen kan met een code, ook zonder account.'), kl: 'gm-quiz', art: blokken(['A', 'B', 'C', 'D', '?', '♪']), ic: ['A', 'B', 'C', 'D'] },
   tag: { naam: () => _t('Tag'), tekst: () => _t('Ren, spring en blijf uit de buurt van de tikker. Met 2 tot 8 spelers.'), kl: 'gm-tag', art: beeld(['pop1', 'pop2', 'pop3']), ic: beeld(['pop1']) },
-  mayday: { naam: () => _t('Mayday Madness'), tekst: () => _t('Vlieg, los onderweg elk probleem op en land veilig. Alleen of met hooguit 4 spelers.'), kl: 'gm-mayday', art: beeld(['vlieger', 'wolk', 'wolk'], 'mayday'), ic: beeld(['vlieger'], 'mayday') }
+  mayday: { van: 'Stoel 14C', naam: () => _t('Mayday Madness'), tekst: () => _t('Vlieg, los onderweg elk probleem op en land veilig. Alleen of met hooguit 4 spelers.'), kl: 'gm-mayday', art: beeld(['vlieger', 'wolk', 'wolk'], 'mayday', 2), ic: beeld(['vlieger'], 'mayday', 2) }
 };
 const isEigen = (k) => typeof k === 'string' && k.startsWith('inf:');
 export const eigenVan = (k) => (isEigen(k) && Object.prototype.hasOwnProperty.call(EIGEN, k.slice(4)) ? EIGEN[k.slice(4)] : null);
@@ -21,7 +21,7 @@ export function createPagina(X) {
   function kaart(id, groot, labels = []) {
     const x = EIGEN[id], b = h('button', { class: 'gm-tg ' + x.kl + (groot ? ' groot' : ''), type: 'button', onclick: () => X.speel(id) },
       h('span', { class: 'gm-art', 'aria-hidden': 'true' }, ...x.art.map((a) => stuk(h, a))),
-      h('span', { class: 'gm-tx' }, labels.length ? h('span', { class: 'gm-lb' }, ...labels.map((t) => h('i', { text: t }))) : null, h('b', { text: x.naam() }), h('small', { text: x.tekst() })), h('span', { class: 'gm-go', text: _t('Spelen') }));
+      h('span', { class: 'gm-tx' }, labels.length ? h('span', { class: 'gm-lb' }, ...labels.map((t) => h('i', { text: t }))) : null, h('b', { text: x.naam() }), h('small', { text: x.tekst() }), x.van ? h('small', { class: 'gm-van', text: _t('van {0}', x.van) }) : null), h('span', { class: 'gm-go', text: _t('Spelen') }));
     // de tekening schuift een klein stukje mee met de muis
     b.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse') return; const r = b.getBoundingClientRect(); b.style.setProperty('--mx', ((e.clientX - r.left) / r.width * 2 - 1).toFixed(2)); b.style.setProperty('--my', ((e.clientY - r.top) / r.height * 2 - 1).toFixed(2)); });
     b.addEventListener('pointerleave', () => { b.style.removeProperty('--mx'); b.style.removeProperty('--my'); }); return b;
