@@ -14,7 +14,7 @@ import {
 
 import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.109';
 import { createVerhaal } from './verhaal.js?v=1.0.82';   // verhalen en de Streakr-score
-import { createSpel, SPEL_IC, quizLink, quizRest } from './speltab.js?v=1.0.47';   // pb377: Games (quiz)
+import { createSpel, SPEL_IC, quizLink, quizRest } from './speltab.js?v=1.0.48';   // pb377: Games (quiz)
 import { createFeed, FEED_IC } from './feed.js?v=1.0.78';   // pb364: de Feed
 import { createStreakr } from './streakr.js?v=2.3.135';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.83';
@@ -22,7 +22,7 @@ import { createLastfm } from './lastfm.js?v=2.4.154';
 import { createMusicProfile } from './musicprofile.js?v=1.3.114';   // pb222
 import { flits } from './flits.js?v=1.0.0';
 import { createStatus } from './status.js?v=1.0.21';   // pb402: je status als wolkje
-import { createGames, GAME_IC, playTime } from './games.js?v=1.0.119';   // pb306: wat je speelt
+import { createGames, GAME_IC, playTime } from './games.js?v=1.0.120';   // pb306: wat je speelt
 import { createJam, JAM_IC } from './jam.js?v=1.0.71';   // pb359: samen luisteren
 import { createPlayer } from './player.js?v=1.0.121';   // pb249: je muziekapp bedienen + afspeellijsten (testsite)
 import './fs-idle.js?v=2.4.2';
