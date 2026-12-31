@@ -1,19 +1,19 @@
 /* Mayday Madness (/games/mayday): begin, hangar, vlucht kiezen, lobby en uitslag. Het vliegen zelf: js/maydayspeel.js. In de app staat dit in een vak op het tabblad Games, los geopend is het een eigen pagina.
    Met een account staat je spaarpot op de server (pb412), zonder account alleen op dit apparaat. */
-import { _t } from './i18n.js?v=1.0.121';
-import { h, toast, venster, vraag, menu, seg, schuif, veld, ls, telOp, confetti } from './quizui.js?v=1.0.40';
-import { api, begin, brug, IK, Lijn } from './tagnet.js?v=1.0.24';
-import { VLIEG, vlieg, UP, UPMAX, upPrijs, DEEL, VOOR, PRIJS, MAXINV, VELD, STREEP, PREST, HOED, KLEED, POPN, POP0, ROBIN0, heeftKast, netP, koop, verwerk, dagScore, dagVan, dagO, lesO, startO, keus, open as openV } from './maydayregels.js?v=1.0.1';
-import { Wereld, uitslag, deelVan, EINDELOOS } from './maydayvlucht.js?v=1.0.1';
-import { Beeld, icS, plaatje } from './maydayteken.js?v=1.0.4';
-import { VERF, HUIDK, HAARK, prent, hoofd, loper, popje, crew, uiterlijk as mens } from './maydayprent.js?v=1.0.2';
+import { _t } from './i18n.js?v=1.0.122';
+import { h, toast, venster, vraag, menu, seg, schuif, veld, ls, telOp, confetti } from './quizui.js?v=1.0.41';
+import { api, begin, brug, IK, Lijn } from './tagnet.js?v=1.0.25';
+import { VLIEG, vlieg, UP, UPMAX, upPrijs, DEEL, VOOR, PRIJS, MAXINV, VELD, STREEP, PREST, HOED, KLEED, POPN, POP0, ROBIN0, heeftKast, netP, koop, verwerk, dagScore, dagVan, dagO, lesO, startO, keus, open as openV } from './maydayregels.js?v=1.0.2';
+import { Wereld, uitslag, deelVan, EINDELOOS } from './maydayvlucht.js?v=1.0.2';
+import { Beeld, icS, plaatje } from './maydayteken.js?v=1.0.5';
+import { VERF, HUIDK, HAARK, OOGK, prent, hoofd, loper, popje, crew, uiterlijk as mens } from './maydayprent.js?v=1.0.3';
 import { RO, CR, GE, WIT, BL, TE, blok, zet, kaders, korrel } from './maydayinkt.js?v=1.0.0';
-import { Vlucht, sterEl } from './maydayspeel.js?v=1.0.8';
-import { VN, VU, UN, DN, VE, MO, MU, PR, RG, CRW, OP, HN, KN } from './maydaytekst.js?v=1.0.8';
-import { klank } from './maydayklank.js?v=1.0.8';
-import { muziek } from './maydaymuziek.js?v=1.0.5';
+import { Vlucht, sterEl } from './maydayspeel.js?v=1.0.9';
+import { VN, VU, UN, DN, VE, MO, MU, PR, RG, CRW, OP, HN, KN } from './maydaytekst.js?v=1.0.9';
+import { klank } from './maydayklank.js?v=1.0.9';
+import { muziek } from './maydaymuziek.js?v=1.0.6';
 import { tafereel, titel, beeldOk } from './maydaykaart.js?v=1.0.1';
-import { geluidRij } from './tagspeel.js?v=1.0.27';
+import { geluidRij } from './tagspeel.js?v=1.0.28';
 /* op een telefoon staat het spel in een vak dat altijd ligt (js/maydaystart.js) */
 const SCHIL = (() => { try { return parent !== window ? parent.__mmSchil || null : null; } catch { return null; } })();
 const wortel = document.getElementById('mayday'), SP = 'infinitum-mayday', OPT = 'infinitum-mayday-keus', NM = 'infinitum-tag-naam', ZK = 'infinitum-mayday-z'; let P = netP(null), scherm = '', potje = null, lijn = null, l = null, vl = '', start_ = false, lobbyEl = null, binnen = 0, dag = null;
@@ -98,7 +98,7 @@ function poppetje(terug = thuis, wie = 'ik') {
   const rij = (i, t_, namen, lijst, soort) => h('div', { class: 'mm-kr' }, h('b', { text: t_ }), h('div', { class: 'mm-pk', role: 'radiogroup', 'aria-label': t_ }, Array.from({ length: POPN[i] }, (_, j) => { const eig = !soort || heeftKast(P.kast || [], soort, j), a = [...u]; a[i] = j; if (i === 2) a[6] = 0; return h('button', { type: 'button', role: 'radio', 'aria-checked': u[i] === j, 'aria-label': (namen ? namen[j] : _t('Keuze {0}', j + 1)) + (eig ? '' : ', ' + _t('{0} munten', lijst[j][1])), title: namen ? namen[j] : '', class: eig ? '' : 'dicht', onclick: () => zet(i, j) }, prent((c, w, hh) => hoofd(c, w / 2, i === 8 ? hh * .3 : hh * (i === 6 ? .66 : .56), i === 8 ? hh * .36 : hh * (i === 6 ? .36 : .42), popje(a), 'blij')), eig ? null : munt(lijst[j][1])); })));
   const verf = () => {
     const H_ = HN(), K_ = KN(), koopt = !heeftKast(P.kast || [], 'h', u[6]) ? ['h:' + HOED[u[6]][0], HOED[u[6]][1], H_[HOED[u[6]][0]]] : !heeftKast(P.kast || [], 'k', u[8]) ? ['k:' + KLEED[u[8]][0], KLEED[u[8]][1], K_[KLEED[u[8]][0]]] : null, rol = vak.querySelector('.mm-pin')?.scrollTop || 0; geld.replaceChildren(munt(P.m));
-    const in_ = tab === 'gez' ? [kl(0, _t('Huid'), HUIDK), rij(1, _t('Gezicht')), rij(5, _t('Bril')), rij(4, _t('Baard'))] : tab === 'haar' ? [rij(2, _t('Kapsel')), kl(3, _t('Haarkleur'), HAARK)] : tab === 'hoed' ? [rij(6, _t('Hoed'), HOED.map((x) => H_[x[0]]), HOED, 'h'), kl(7, _t('Kleur'), VERF)] : [rij(8, _t('Kleding'), KLEED.map((x) => K_[x[0]]), KLEED, 'k'), kl(9, _t('Kleur'), VERF)];
+    const in_ = tab === 'gez' ? [kl(0, _t('Huid'), HUIDK), ...(!IK.uid || IK.r?.oog ? [kl(10, _t('Oogkleur'), OOGK)] : []), rij(1, _t('Gezicht')), rij(5, _t('Bril')), rij(4, _t('Baard'))] : tab === 'haar' ? [rij(2, _t('Kapsel')), kl(3, _t('Haarkleur'), HAARK)] : tab === 'hoed' ? [rij(6, _t('Hoed'), HOED.map((x) => H_[x[0]]), HOED, 'h'), kl(7, _t('Kleur'), VERF)] : [rij(8, _t('Kleding'), KLEED.map((x) => K_[x[0]]), KLEED, 'k'), kl(9, _t('Kleur'), VERF)];
     vak.replaceChildren(h('div', { class: 'mm-gk' }, seg([['ik', _t('Jij')], ['robin', _t('Robin')]], wie, (w) => { if (t) stuur(); wie = w; pak(); verf(); }, _t('Wie pas je aan?')), h('button', { class: 'ic', type: 'button', html: icS('dobbel'), 'aria-label': _t('Willekeurig'), title: _t('Willekeurig'), onclick: () => { u = POPN.map((n, i) => { let v; do v = Math.floor(Math.random() * n); while ((i === 6 && !heeftKast(P.kast || [], 'h', v)) || (i === 8 && !heeftKast(P.kast || [], 'k', v))); return v; }); zw = performance.now() + 1600; klank('knop'); bewaar(); verf(); } })), seg([['gez', _t('Gezicht')], ['haar', _t('Haar')], ['hoed', _t('Hoed')], ['kleed', _t('Kleding')]], tab, (w) => { tab = w; verf(); }, _t('Wat pas je aan?')), h('div', { class: 'mm-pin' }, ...in_),
       ...(koopt ? [h('div', { class: 'mm-kp' }, h('b', { text: koopt[2] }), P.m >= koopt[1] ? knop(_t('Kopen voor {0} munten', get_(koopt[1])), async () => { if (t) stuur(); await doen({ wat: 'kleed', k: koopt[0] }); confetti(50); zw = performance.now() + 1600; bewaar(); verf(); }, 'hoofd') : h('p', { text: _t('Nog {0} munten sparen', get_(koopt[1] - P.m)) }))] : [])); vak.querySelector('.mm-pin').scrollTop = rol; void kan;
   };

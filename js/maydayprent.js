@@ -1,5 +1,5 @@
 /* Mayday Madness: de mensen, de dieren en alle kleine prentjes, getekend met inkt (js/maydayinkt.js). Alles is eigen werk. */
-import { HOED, KLEED, POP0 } from './maydayregels.js?v=1.0.1';
+import { HOED, KLEED, POP0 } from './maydayregels.js?v=1.0.2';
 import { INK, RO, CR, BL, GE, GR, OR, PA, TE, HOUT, WIT, GRIJS, RUIT, STAAL, ROZE, don, meng, P, S, lijnS, ell, boog, blok, T, draai, zacht, Doek, maak, zet } from './maydayinkt.js?v=1.0.0';
 /* de tien kleuren voor je vliegtuig, en de petten van de ploeg */
 export const VERF = [CR, GE, RO, BL, GR, PA, ROZE, '#33416b', OR, '#4fa39c'], PLOEG = [GE, BL, PA, GR];
@@ -8,8 +8,9 @@ const HUID = ['#f3c39b', '#8a5a3c', '#e2a077', '#c98458', '#f7d5b5', '#6f452d'],
 export const uiterlijk = (z) => { const q = (n, d) => ((Math.imul(z, 2654435761) >>> 0) >>> d) % n, s = SOORT[q(10, 3)]; return { huid: HUID[q(6, 7)], haar: HAAR[q(6, 11)], soort: s, kl: TRUI[q(8, 15)], bril: q(5, 19) === 0 ? 1 : 0, baard: s === 'kort' || s === 'kaal' ? (q(3, 23) === 0 ? 1 : 0) : 0 }; };
 export const piloot = (pet, z = 0) => ({ huid: HUID[z % 4], haar: HAAR[1 + z % 3], soort: 'pet', kl: CR, pet, baard: z % 4 === 3 ? 1 : 0 });
 /* ---------- je eigen poppetje: van tien getallen (zie POPN in js/maydayregels.js) naar hoe iemand eruitziet ---------- */
-export const HUIDK = ['#f7d5b5', '#f3c39b', '#e2a077', '#c98458', '#b06f47', '#8a5a3c', '#6f452d', '#53321f'], HAARK = ['#2a2030', '#6b3a22', '#c4622d', '#e8b84a', '#efe6d2', '#8d97b5', '#d9402b', '#3f7fae', '#d98aa0', '#5c9a72'], KAP = ['kort', 'bol', 'lang', 'knot', 'kaal', 'staart', 'kam', 'vlecht', 'bob', 'stekel'], BAARD = ['', 'vol', 'snor', 'sik', 'lang'], BRIL = ['', 'rond', 'zon', 'oog'];
-export const popje = (a) => { const p = a || POP0; return { eigen: 1, huid: HUIDK[p[0]], gez: p[1], soort: KAP[p[2]], haar: HAARK[p[3]], baard: BAARD[p[4]], bril: BRIL[p[5]], hoed: HOED[p[6]][0], pet: VERF[p[7]], kleed: KLEED[p[8]][0], kl: VERF[p[9]], broek: { uniform: '#33416b', smoking: '#26304f', held: VERF[p[9]], hes: '#5b6478', jas: '#6b4a3a' }[KLEED[p[8]][0]] }; };
+export const HUIDK = ['#f7d5b5', '#f3c39b', '#e2a077', '#c98458', '#b06f47', '#8a5a3c', '#6f452d', '#53321f'], HAARK = ['#2a2030', '#6b3a22', '#c4622d', '#e8b84a', '#efe6d2', '#8d97b5', '#d9402b', '#3f7fae', '#d98aa0', '#5c9a72'], KAP = ['kort', 'bol', 'lang', 'knot', 'kaal', 'staart', 'kam', 'vlecht', 'bob', 'stekel'], BAARD = ['', 'vol', 'snor', 'sik', 'lang'], BRIL = ['', 'rond', 'zon', 'oog'],
+  /* oogkleur: de eerste is het gewone zwarte puntje */ OOGK = [INK, '#7a4526', '#c8862c', '#4f9a4b', '#2f9c95', '#3f86d0', '#8b98ac', '#8a5cc4', '#e0679a', '#d9402b'];
+export const popje = (a) => { const p = a || POP0; return { eigen: 1, huid: HUIDK[p[0]], gez: p[1], soort: KAP[p[2]], haar: HAARK[p[3]], baard: BAARD[p[4]], bril: BRIL[p[5]], oog: p[10] ? OOGK[p[10]] : '', hoed: HOED[p[6]][0], pet: VERF[p[7]], kleed: KLEED[p[8]][0], kl: VERF[p[9]], broek: { uniform: '#33416b', smoking: '#26304f', held: VERF[p[9]], hes: '#5b6478', jas: '#6b4a3a' }[KLEED[p[8]][0]] }; };
 /* wie van de ploeg het is: zijn eigen poppetje, of een van de vier vaste */
 export const crew = (w, k = w?.k || 0) => (w?.u ? popje(w.u) : piloot(PLOEG[k % 4], k));
 const MOUW = (m) => ({ jas: '#8a5230', uniform: '#33416b', smoking: '#26304f', hes: CR }[m.kleed] || m.kl);
@@ -35,7 +36,7 @@ export function kop(D, s, m, bui = 'gil', lijf = true) {
   else if (ziek) L([[-.28, .52], [-.16, .44], [-.04, .53], [.08, .44], [.2, .52]], b); else if (bui === 'slaap') { const g = e(-.05, .48, .09, .11); D.vlak(g, '#7c1f1c', 1, false); D.rand(g, b * .8); } else L([[-.26, .46], [-.06, .53], [.18, .45]], b * 1.1);
   if (E_) { if (m.baard === 'snor') { const y = bui === 'gil' ? .24 : .32; vul(F([[-.44, y + .06], [-.24, y - .06], [-.05, y + .01], [.16, y - .07], [.4, y + .04], [.18, y + .11], [-.05, y + .07], [-.26, y + .12]]), haar, .7); } if (m.baard === 'sik') vul(F([[-.2, .72], [.14, .7], [.1, .98], [-.04, 1.08], [-.16, .98]]), haar, .8); }
   for (const [x, y, r] of [[-.27, -.1, .235], [.18, -.13, .285]]) {
-    const o = e(x, y, r, r * 1.08); D.vlak(o, WIT, 1, false); if (bui !== 'slaap') D.vlak(e(x - .32 * r, y + .16 * r, bui === 'gil' ? .062 : .09), INK, 1, false);
+    const o = e(x, y, r, r * 1.08); D.vlak(o, WIT, 1, false); if (bui !== 'slaap') { const ox = x - (m.oog ? .24 : .32) * r, oy = y + .16 * r; if (m.oog) { const q = e(ox, oy, bui === 'gil' ? .115 : .148); D.vlak(q, m.oog, 1, false); D.rand(q, b * .45); } D.vlak(e(ox, oy, m.oog ? (bui === 'gil' ? .045 : .066) : bui === 'gil' ? .062 : .09), INK, 1, false); if (m.oog) D.vlak(e(ox - .035, oy - .05, .028), '#fff', 1, false); }
     const lid = { boos: .42, ziek: 1, slaap: 2.2, blij: .25, gewoon: .4 }[bui] || 0; if (lid) { const y1 = y - r * 1.1 + r * lid; D.in(o, () => D.vlak([[(x - r * 1.1) * s, (y - r * 1.2) * s], [(x + r * 1.1) * s, (y - r * 1.2) * s], [(x + r * 1.1) * s, y1 * s], [(x - r * 1.1) * s, y1 * s]], hd, 1, false)); if (lid < 2) L([[x - r * .92, y1], [x + r * .92, y1]], b * .8); }
     if (m.bril === 'zon') { const q = e(x, y, r * 1.12, r * 1.05); D.vlak(q, '#26304f'); D.lijn([[(x - r * .5) * s, (y + r * .1) * s], [(x - r * .05) * s, (y - r * .5) * s]], b, '#8d97b5'); D.rand(q, b * 1.3); continue; } if (E_ && m.gez === 4 && bui !== 'slaap') for (const a of [-.6, 0, .6]) L([[x + a * r - .02, y - r * .98], [x + a * r * 1.4 - .05, y - r * 1.42]], b * .7);
     D.rand(o, b * (m.bril && m.bril !== 'oog' ? 1.5 : m.bril && x > 0 ? 2 : .9)); if (bui === 'slaap') L([[x - r * .7, y + r * .3], [x, y + r * .55], [x + r * .7, y + r * .3]], b);
@@ -83,7 +84,7 @@ function hoedje(D, s, m, soort) {
   })[soort]?.();
 }
 /* klaarstaand hoofd: (x, y) = midden van het gezicht, u = de maat; kijkt naar rechts, met links naar links */
-const HV = [-66, -98, 132, 232], naamVan = (m) => [m.huid, m.haar, m.soort, m.kl, m.pet, m.bril, m.baard, m.deken, m.hoed, m.gez, m.kleed].join();
+const HV = [-66, -98, 132, 232], naamVan = (m) => [m.huid, m.haar, m.soort, m.kl, m.pet, m.bril, m.baard, m.deken, m.hoed, m.gez, m.kleed, m.oog].join();
 /* met arm = een houding uit HOUD krijgt iemand die zit ook armen, f = de beweging */
 export function hoofd(c, x, y, u, m, bui, links, nacht, houding, f = 0) { const q = u / 50, A = houding && HOUD[houding](f), D = A && new Doek(c, 3.2); c.save(); c.translate(x, y); c.scale(links ? q : -q, q); if (A) arm(D, m, [-28, 66], ...A[0]); zet(c, 'h' + bui + naamVan(m), HV, 3.2, (E) => kop(E, 50, m, bui), nacht); if (A) arm(D, m, [30, 68], ...A[1]); c.restore(); }
 /* iemand die loopt of hangt: benen eronder, armen omhoog of langs het lijf */

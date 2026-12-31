@@ -1,6 +1,6 @@
-import { _t } from './i18n.js?v=1.0.121';
-import { isP, PLUS_IC } from './feedplus.js?v=1.0.65';
-import { zeker } from './zeker.js?v=1.0.49';
+import { _t } from './i18n.js?v=1.0.122';
+import { isP, PLUS_IC } from './feedplus.js?v=1.0.66';
+import { zeker } from './zeker.js?v=1.0.50';
 /* De Feed, deel 7 (pb370, st.v >= 7; server: lib/feedsamen370.js en lib/feedsrv370.js). Hoort bij js/feed.js.
    - Samen posten: p.mk = wie er ook op staat, p.mw = wie nog moet antwoorden, p.mi = jij bent gevraagd, p.sw = hij staat er pas op als iedereen akkoord is, p.mn = wie nee zei (alleen voor de maker).
    - st.sam = vragen die op jouw antwoord wachten, st.mijl = streaks waar je nu samen een post van kunt maken (50, 100 of 365 dagen).
