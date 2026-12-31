@@ -248,7 +248,7 @@ export function createPB(env) {
   async function rawFetch(method, path, body, retried) {
     let res;
     try {
-      res = await _fetch(BASE + path, { method, headers: Object.assign({ 'Content-Type': 'application/json' }, token ? { Authorization: token } : {}), body: body === undefined ? undefined : kaal(JSON.stringify(body)) });
+      res = await _fetch(BASE + path, { method, headers: Object.assign({ 'Content-Type': 'application/json' }, token ? { Authorization: token } : {}), body: body === undefined ? undefined : kaal(JSON.stringify(body)), keepalive: method === 'PATCH' && /\/(liveness|presence)\//.test(path) });   // keepalive: een telefoon legt de app meteen stil als je hem weglegt, dit moet dan toch aankomen
     } catch (e) { throw new PBError(0, 'Geen verbinding met de database.', 'unavailable'); }
     let j = null; try { j = await res.json(); } catch (_) { j = null; }
     if (res.status === 401 && idTokenFn && !retried && path !== '/api/fb-login') { await relogin(); return rawFetch(method, path, body, true); }
