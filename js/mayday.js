@@ -1,18 +1,18 @@
 /* Mayday Madness (/games/mayday): begin, hangar, vlucht kiezen, lobby en uitslag. Het vliegen zelf: js/maydayspeel.js. In de app staat dit in een vak op het tabblad Games, los geopend is het een eigen pagina.
    Met een account staat je spaarpot op de server (pb412), zonder account alleen op dit apparaat. */
-import { _t } from './i18n.js?v=1.0.117';
-import { h, IC, toast, venster, vraag, menu, seg, schuif, veld, ls, telOp, confetti } from './quizui.js?v=1.0.36';
-import { api, begin, brug, IK, Lijn } from './tagnet.js?v=1.0.20';
+import { _t } from './i18n.js?v=1.0.118';
+import { h, IC, toast, venster, vraag, menu, seg, schuif, veld, ls, telOp, confetti } from './quizui.js?v=1.0.37';
+import { api, begin, brug, IK, Lijn } from './tagnet.js?v=1.0.21';
 import { VLIEG, vlieg, UP, UPMAX, upPrijs, DEEL, VOOR, PRIJS, MAXINV, VELD, STREEP, PREST, netP, koop, verwerk, dagScore, dagVan, dagO, lesO, startO, keus, open as openV } from './maydayregels.js?v=1.0.0';
 import { Wereld, nieuw, ploeg, uitslag, deelVan, EINDELOOS } from './maydayvlucht.js?v=1.0.0';
 import { Beeld, icS, plaatje, PLOEG } from './maydayteken.js?v=1.0.1';
 import { VERF, zitS, paraS, stuurS, boekS } from './maydayprent.js?v=1.0.0';
-import { Vlucht, sterEl } from './maydayspeel.js?v=1.0.4';
-import { VN, VU, UN, DN, VE, MO, MU, PR, RG, CRW } from './maydaytekst.js?v=1.0.4';
-import { klank } from './maydayklank.js?v=1.0.4';
-import { muziek } from './maydaymuziek.js?v=1.0.1';
+import { Vlucht, sterEl } from './maydayspeel.js?v=1.0.5';
+import { VN, VU, UN, DN, VE, MO, MU, PR, RG, CRW } from './maydaytekst.js?v=1.0.5';
+import { klank } from './maydayklank.js?v=1.0.5';
+import { muziek } from './maydaymuziek.js?v=1.0.2';
 import { tafereel, titel, beeldOk } from './maydaykaart.js?v=1.0.0';
-import { geluidRij } from './tagspeel.js?v=1.0.23';
+import { geluidRij } from './tagspeel.js?v=1.0.24';
 const R_ = ['#e2231a', '#ffc915', '#2f7fc1'], wortel = document.getElementById('mayday'), SP = 'infinitum-mayday', OPT = 'infinitum-mayday-keus', NM = 'infinitum-tag-naam', ZK = 'infinitum-mayday-z'; let P = netP(null), scherm = '', potje = null, lijn = null, l = null, vl = '', start_ = false, lobbyEl = null, binnen = 0, dag = null;
 const S_ = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`, BOEK = S_('<path d="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3zM5 17a3 3 0 013-3h11M9 8h6"/>'), TAND = S_('<circle cx="12" cy="12" r="3.2"/><path d="M10.300 3h3.400l.6 2.600 1.900 1.100 2.600-.8 1.700 3-2 1.800v2.200l2 1.800-1.700 3-2.600-.8-1.900 1.100-.6 2.600h-3.400l-.6-2.600-1.900-1.100-2.600.8-1.700-3 2-1.800v-2.200l-2-1.800 1.700-3 2.600.8 1.900-1.100z"/>'), KROON = S_('<path d="M4 18L3 8l5 4 4-7 4 7 5-4-1 10z" fill="currentColor"/>'), SLOT = S_('<rect x="5" y="11" width="14" height="9" rx="2.500"/><path d="M8 11V8a4 4 0 018 0v3"/>');
 const url = (code, g) => location.origin + (/^\/test\//.test(location.pathname) ? '/test' : '') + '/games/mayday/?code=' + code + '&g=' + g.slice(0, 6), adres = (q) => { try { history.replaceState(null, '', location.pathname + (q ? '?' + q : '')); } catch { /* bestand geopend */ } }, get_ = (n) => Number(n).toLocaleString(document.documentElement.lang === 'en' ? 'en-GB' : 'nl-NL');

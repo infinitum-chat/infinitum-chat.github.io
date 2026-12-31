@@ -1,4 +1,4 @@
-import { _t } from './i18n.js?v=1.0.117';
+import { _t } from './i18n.js?v=1.0.118';
 import { beeldOk, plaat, tafereel, titel } from './maydaykaart.js?v=1.0.0';
 /* Games: de lijst met games van Infinitum zelf en de pagina erbij (pb390).
    Een nieuwe game: hier een regel in EIGEN (naam, tekst, klasse met de kleuren in styles.css, tekening) en op de server een regel in lib/spellen390.js.
