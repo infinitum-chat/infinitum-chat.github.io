@@ -1,5 +1,5 @@
 /* Mayday Madness: alle namen en meldingen op één plek */
-import { _t } from './i18n.js?v=1.0.117';
+import { _t } from './i18n.js?v=1.0.118';
 export const VN = () => ({ mug: _t('Mug'), zwaluw: _t('Zwaluw'), pelikaan: _t('Pelikaan'), postduif: _t('Postduif'), speer: _t('Speer'), kraanvogel: _t('Kraanvogel'), albatros: _t('Albatros'), kolos: _t('Kolos') });
 export const VU = () => ({ mug: _t('Piepklein, met één propeller'), zwaluw: _t('Sportvliegtuig, sneller en steviger'), pelikaan: _t('Kan ook op het water landen'), postduif: _t('Verdient extra met vracht'), speer: _t('Zakenjet, de snelste van allemaal'), kraanvogel: _t('Een echt lijnvliegtuig'), albatros: _t('Voor lange afstanden'), kolos: _t('Reuzenjet met twee verdiepingen') });
 export const UN = () => ({ motor: [_t('Motor'), _t('Meer kracht')], vleugel: [_t('Vleugels'), _t('Vliegt ook langzaam nog goed')], wiel: [_t('Wielen'), _t('Zachter landen, beter remmen')], tank: [_t('Tank'), _t('Meer brandstof')], stoel: [_t('Stoelen'), _t('Eerst muziek, dan film, dan wifi')], keuken: [_t('Keuken'), _t('Elke vlucht gratis eten en drinken')] });

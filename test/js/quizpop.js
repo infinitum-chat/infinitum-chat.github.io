@@ -1,8 +1,8 @@
 /* Quiz: poppetjes, je profiel en stijlen. De server bewaart van een poppetje alleen een code. Alles is zelf getekend; het tekenen zelf en het kiezen gebeurt in js/tagpop.js. */
-import { _t } from './i18n.js?v=1.0.117';
-import { h, ls, nr, toast, venster } from './quizui.js?v=1.0.36';
-import { IK, api } from './quiznet.js?v=1.0.36';
-import { D, KL, SOORT, VRIJ, teken, popKies } from './tagpop.js?v=1.0.20';
+import { _t } from './i18n.js?v=1.0.118';
+import { h, ls, nr, toast, venster } from './quizui.js?v=1.0.37';
+import { IK, api } from './quiznet.js?v=1.0.37';
+import { D, KL, SOORT, VRIJ, teken, popKies } from './tagpop.js?v=1.0.21';
 /* de dertien van de quiz zelf, in de vorm die js/tagpop.js tekent (l = lijf, o = ogen, m en b = mond, h = hoed, z = zonder wangen). Daarna komen die van Tag */
 const W = '#fff', voet = '<path d="M34 88v5M66 88v5" stroke-width="9"/>', lijf = '<path d="M50 24c22 0 33 15 33 36 0 20-12 29-33 29S17 80 17 60c0-21 11-36 33-36z"/>', lijn = (d, w = 2.6) => `<path d="${d}" fill="none" stroke-width="${w}"/>`;
 const Q = [
@@ -54,7 +54,7 @@ export function profiel(nm) {
   if (IK.v < 378) return null; const el = h('section', { class: 'q-ik' }), st = () => IK.st || {}, doe = () => popV((p) => { const e = el.querySelector('.pop'); e?.replaceWith(pop(p, 'wip')); });
   const vul = () => {
     const s = st(), acc = nieuw() && IK.uid, l = acc ? QVRIJ.flatMap((r, a) => r.map((v, i) => (v && !heeft(s, a, i) ? [(s[v[0]] || 0) / v[1], a, i, v] : null))).filter(Boolean).sort((x, y) => y[0] - x[0] || x[3][1] - y[3][1]) : [], v = l[0], p = lees(mijnPop()); if (v) p[v[1]] = v[2];
-    el.replaceChildren(h('button', { type: 'button', class: 'q-ikp', 'aria-label': _t('Poppetje aanpassen'), title: _t('Poppetje aanpassen'), onclick: doe }, pop(mijnPop())), h('div', { class: 'q-ikt' }, h('b', { text: nm || _t('Jouw poppetje') }), h('small', { text: acc ? [_t('{0} gespeeld', nr(s.spel || 0)), _t('{0} gewonnen', nr(s.wins || 0)), _t('{0} goed', nr(s.goed || 0))].join(' · ') : nieuw() ? _t('Met een account speel je nieuwe poppetjes vrij.') : '' })), h('button', { type: 'button', class: 'kn stil klein', text: _t('Aanpassen'), onclick: doe }),
+    el.replaceChildren(h('button', { type: 'button', class: 'q-ikp', 'aria-label': _t('Poppetje aanpassen'), title: _t('Poppetje aanpassen'), onclick: doe }, pop(mijnPop())), h('div', { class: 'q-ikt' }, h('b', { text: nm || _t('Jouw poppetje') }), h('small', { text: acc ? [_t('{0} gespeeld', nr(s.spel || 0)), _t('{0} gewonnen', nr(s.wins || 0)), _t('{0} goed', nr(s.goed || 0))].join(' · ') : nieuw() && IK.login ? _t('Met een account speel je nieuwe poppetjes vrij.') : '' })), h('button', { type: 'button', class: 'kn stil klein', text: _t('Aanpassen'), onclick: doe }),
       v ? h('div', { class: 'q-ikv' }, pop(p.join('.')), h('span', {}, h('small', {}, _t('Volgende: {0}', naam(v[1], v[2]))), h('small', { class: 'q-ikw', text: WAT[v[3][0]](v[3][1]) }), h('i', { role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': v[3][1], 'aria-valuenow': s[v[3][0]] || 0, 'aria-label': naam(v[1], v[2]) }, h('i', { style: `width:${Math.round(v[0] * 100)}%` }))), h('b', { text: _t('{0} van {1}', s[v[3][0]] || 0, v[3][1]) })) : '');
   }; vul(); vrij().then((n) => { if (!el.isConnected) return; vul(); if (n.length) toast(_t('Vrijgespeeld: {0}', n.map((x) => x[0]).join(', '))); }, () => {}); return el;
 }

@@ -1,15 +1,15 @@
 /* Games -> Quiz: de pagina /games/quiz. Los te openen (ook zonder account) of in een vak in de app.
      ?code=123456  meedoen of verder waar je was      ?q=...  een gedeelde quiz bekijken      ?m=...  uitnodiging om mee te maken      ?maak=...  een quiz die je samen maakt
    Zonder account staan je quizzen alleen in deze browser (js/quizui.js, hier); met een account op de server. */
-import { _t } from './i18n.js?v=1.0.117';
-import { h, $, IC, toast, menu, venster, vraag as zeker, seg, schuif, veld, kies, hier, id as nieuwId, ls, winkel, nr } from './quizui.js?v=1.0.36';
-import { api, begin, brug, push, IK, verhuis, fotos, fotoVan, bewaarFoto } from './quiznet.js?v=1.0.36';
-import { maker, nieuweQuiz, netjes, mist, sec, TIJD } from './quizmaak.js?v=1.0.37';
-import { openen, koppel, mensenV, regelsV, plek, plekken, onthoudPlek, vergeetPlek, makerSleutels, wie } from './quizsamen.js?v=1.0.34';
-import { speel, vulScherm } from './quizspel.js?v=1.0.38';
-import { mijnPop, popKnop, profiel, zetStijl, themaK } from './quizpop.js?v=1.0.36';
-import { volumeV } from './quizvolume.js?v=1.0.28';
-import { ontgrendel } from './quizgeluid.js?v=1.0.36';
+import { _t } from './i18n.js?v=1.0.118';
+import { h, $, IC, toast, menu, venster, vraag as zeker, seg, schuif, veld, kies, hier, id as nieuwId, ls, winkel, nr } from './quizui.js?v=1.0.37';
+import { api, begin, brug, push, IK, verhuis, fotos, fotoVan, bewaarFoto } from './quiznet.js?v=1.0.37';
+import { maker, nieuweQuiz, netjes, mist, sec, TIJD } from './quizmaak.js?v=1.0.38';
+import { openen, koppel, mensenV, regelsV, plek, plekken, onthoudPlek, vergeetPlek, makerSleutels, wie } from './quizsamen.js?v=1.0.35';
+import { speel, vulScherm } from './quizspel.js?v=1.0.39';
+import { mijnPop, popKnop, profiel, zetStijl, themaK } from './quizpop.js?v=1.0.37';
+import { volumeV } from './quizvolume.js?v=1.0.29';
+import { ontgrendel } from './quizgeluid.js?v=1.0.37';
 const root = $('#quiz'), SPK = 'infinitum-quiz-spel', url = new URL(location.href); let nu = null, tab = 'mijn';
 const pagina = (cls, stijl = 'quiz') => { nu?.(); nu = null; const e = h('main', { class: cls || '' }); root.replaceChildren(e); zetStijl(stijl); return e; }, zetUrl = (o) => { const u = new URL(location.href); u.search = new URLSearchParams(o).toString(); history.replaceState(null, '', u); };
 const spellen = () => { const l = ls.get(SPK, []); return Array.isArray(l) ? l.filter((x) => x && x.at > Date.now() - 5 * 36e5) : []; }, onthoud = (s) => ls.set(SPK, [{ ...s, at: Date.now() }, ...spellen().filter((x) => x.game !== s.game)].slice(0, 6)), vergeet = (g) => ls.set(SPK, spellen().filter((x) => x.game !== g));
@@ -18,7 +18,7 @@ const aantal = (q) => q.r.reduce((n, r) => n + r.v.length, 0), telT = (n, r) => 
 /* ---------- begin ---------- */
 async function thuis(meld) {
   zetUrl({}); const el = pagina('q-th'), code = h('input', { class: 'q-code', inputMode: 'numeric', maxLength: 7, placeholder: '000 000', autocomplete: 'off', 'aria-label': _t('Code'), oninput: () => { const c = code.value.replace(/\D/g, '').slice(0, 6); code.value = c.length > 3 ? c.slice(0, 3) + ' ' + c.slice(3) : c; go.disabled = c.length < 6; } }), go = h('button', { type: 'submit', class: 'kn hoofd', text: _t('Meedoen'), disabled: true }), lijst = h('div', { class: 'q-l' }), kop = h('div', { class: 'q-lk' });
-  el.append(h('header', { class: 'q-kop' }, brug ? h('button', { type: 'button', class: 'ic', html: IC.terug, 'aria-label': _t('Terug naar Games'), onclick: () => brug.terug() }) : null, h('h1', { text: _t('Quiz') }), brug || IK.uid ? null : h('a', { href: '../../web', class: 'kn stil klein', text: _t('Inloggen') })), profiel(IK.naam || ls.get('infinitum-quiz-naam', '')) || '', h('form', { class: 'q-mee', onsubmit: (e) => { e.preventDefault(); mee(code.value.replace(/\D/g, '')); } }, h('label', {}, h('b', { text: _t('Heb je een code?') }), code), go), h('section', {}, kop, lijst)); if (meld) toast(meld);
+  el.append(h('header', { class: 'q-kop' }, brug ? h('button', { type: 'button', class: 'ic', html: IC.terug, 'aria-label': _t('Terug naar Games'), onclick: () => brug.terug() }) : null, h('h1', { text: _t('Quiz') }), brug || IK.uid || !IK.login ? null : h('a', { href: '../../web', class: 'kn stil klein', text: _t('Inloggen') })), profiel(IK.naam || ls.get('infinitum-quiz-naam', '')) || '', h('form', { class: 'q-mee', onsubmit: (e) => { e.preventDefault(); mee(code.value.replace(/\D/g, '')); } }, h('label', {}, h('b', { text: _t('Heb je een code?') }), code), go), h('section', {}, kop, lijst)); if (meld) toast(meld);
   const teken = async () => {
     kop.replaceChildren(seg([['mijn', _t('Mijn quizzen')], ['open', _t('Openbaar')]], tab, (t) => { tab = t; teken(); }), tab === 'mijn' ? h('button', { type: 'button', class: 'kn hoofd', onclick: (e) => (IK.v < 379 ? maak() : menu(e.currentTarget, [[_t('Zelf voorbereiden'), () => maak(), '', _t('Alleen, of samen met anderen')], [_t('Snelle quiz'), () => snelV(), '', _t('Iedereen maakt ter plekke vragen, en die speel je meteen')]])) }, h('i', { html: IC.plus }), _t('Nieuwe quiz')) : '', tab === 'mijn' ? h('button', { type: 'button', class: 'ic', html: IC.meer, 'aria-label': _t('Meer'), onclick: (e) => menu(e.currentTarget, [[_t('Quiz uit een bestand openen'), haalBestand]]) }) : ''); lijst.replaceChildren(h('p', { class: 'hint', text: _t('Laden…') })); const T = tab;
     try { const n = T === 'mijn' ? await mijn(teken) : await openbaar(); if (T === tab && el.isConnected) lijst.replaceChildren(...n); } catch (e) { lijst.replaceChildren(h('p', { class: 'hint', text: e.message }), h('button', { type: 'button', class: 'kn stil', text: _t('Opnieuw proberen'), onclick: teken })); }
@@ -31,7 +31,7 @@ async function mijn(her) {
   /* waar je aan meemaakt: met een account weet de server het, anders deze browser */
   const mee_ = [...(r.samen || []), ...plekken().filter((p) => !(r.samen || []).some((x) => x.id === p.id)).map((p) => ({ id: p.id, t: p.t, door: p.door }))]; uit.push(...mee_.map((x) => h('div', { class: 'q-rij' }, h('button', { type: 'button', class: 'q-rb', onclick: () => maakSamen(x.id) }, h('b', { text: x.t || _t('Quiz zonder naam') }), h('small', { text: [x.door ? _t('Je maakt mee met {0}', x.door) : _t('Je maakt mee'), x.m === 'rondes' ? (x.kl ? _t('Je bent klaar') : _t('{0} van {1} vragen', x.af, x.tot)) : ''].filter(Boolean).join(' · ') })), IK.v >= 402 ? h('button', { type: 'button', class: 'kn stil', text: _t('Starten'), onclick: (e) => startMee(x.id, e.currentTarget) }) : h('button', { type: 'button', class: 'kn stil', text: _t('Openen'), onclick: () => maakSamen(x.id) }))));
   const rijen = [...r.l.map((x) => ({ ...x, acc: true })), ...lok.map((x) => ({ id: x.id, t: x.q.t, n: aantal(x.q), r: x.q.r.length, q: x.q, ed: x.ed }))]; uit.push(...rijen.map((x) => rij(x, her)));
-  if (!rijen.length && !mee_.length) uit.push(h('div', { class: 'q-leeg' }, h('p', { text: _t('Je hebt nog geen quiz gemaakt.') }))); if (!IK.uid) uit.push(h('p', { class: 'hint', text: winkel.ok ? _t('Je quizzen staan alleen in deze browser. Log in om ze in je account te bewaren, of sla ze op als bestand.') : _t('Deze browser bewaart niets. Sla je quiz op als bestand voordat je de pagina sluit.') })); return uit;
+  if (!rijen.length && !mee_.length) uit.push(h('div', { class: 'q-leeg' }, h('p', { text: _t('Je hebt nog geen quiz gemaakt.') }))); if (!IK.uid) uit.push(h('p', { class: 'hint', text: winkel.ok && !IK.login && !brug ? _t('Je quizzen staan alleen in deze browser. Sla ze op als bestand om ze te bewaren.') : winkel.ok ? _t('Je quizzen staan alleen in deze browser. Log in om ze in je account te bewaren, of sla ze op als bestand.') : _t('Deze browser bewaart niets. Sla je quiz op als bestand voordat je de pagina sluit.') })); return uit;
 }
 const PUB = { wacht: () => _t('Wacht op een moderator'), ja: () => _t('Openbaar'), nee: () => _t('Afgekeurd voor de openbare lijst') };
 function rij(x, her) {
@@ -59,7 +59,7 @@ function haalBestand() {
 async function maak(x) {
   if (x?.samen) { maakSamen(x.id); return; } let q = x?.q, id = x?.id || ''; const acc = x ? !!x.acc : !!IK.uid; try { if (x?.acc) q = (await api('haal', { id })).q; } catch (e) { toast(e.message); return; } q = q ? structuredClone(q) : nieuweQuiz(); if (!acc && !id) id = nieuwId(12);
   const samen = IK.v < 379 ? null : async (bewaar) => {
-    if (!acc) { venster(_t('Samen maken'), h('p', { text: IK.uid ? _t('Deze quiz staat alleen in deze browser. Zet hem eerst in je account: dat kan bij Mijn quizzen.') : _t('Log in om samen een quiz te maken. Wie je uitnodigt, heeft geen account nodig.') }), IK.uid || brug ? [[_t('Oké'), null, 'hoofd']] : [[_t('Niet nu')], [_t('Inloggen'), () => { location.href = '../../web'; }, 'hoofd']]); return; }
+    if (!acc) { venster(_t('Samen maken'), h('p', { text: IK.uid ? _t('Deze quiz staat alleen in deze browser. Zet hem eerst in je account: dat kan bij Mijn quizzen.') : IK.login || brug ? _t('Log in om samen een quiz te maken. Wie je uitnodigt, heeft geen account nodig.') : _t('Samen maken kan alleen met een account.') }), IK.uid || brug || !IK.login ? [[_t('Oké'), null, 'hoofd']] : [[_t('Niet nu')], [_t('Inloggen'), () => { location.href = '../../web'; }, 'hoofd']]); return; }
     regelsV(null, async (o) => { if (!(await bewaar())) return; if (!id) id = (await api('bewaar', { q: netjes(q) })).id; await api('samen', { id, ...o }); m.sluit(); await maakSamen(id, true); });
   };
   const el = pagina('', ''), m = maker({ q, acc, el, samen, proef, terug: () => thuis(), bewaar: async (n) => { if (!acc) { await bewaarHier(id, n); return null; } const r = await api('bewaar', { ...(id ? { id } : {}), q: netjes(n) }); id = r.id; push(r.nids); return r; }, start: (n, dicht) => startV(netjes(n), acc ? { acc, id } : { id }, dicht) }); nu = m.sluit;
@@ -135,6 +135,6 @@ const kiesRol = (i, code) => new Promise((ok) => {
 (async () => {
   const code = (url.searchParams.get('code') || '').replace(/\D/g, ''), g = url.searchParams.get('g') || '', link = url.searchParams.get('q') || '', uitn = url.searchParams.get('m') || '', mk = url.searchParams.get('maak') || ''; if (brug) document.body.dataset.app = '1'; let r = null;
   try { r = await begin(); } catch (e) { const el = pagina('q-jo'); el.append(h('div', {}, h('h1', { text: e.status === 404 ? _t('De quiz is er nog niet') : _t('Quiz') }), h('p', { class: 'hint', text: e.status === 404 ? _t('Probeer het later nog eens.') : e.message }), h('button', { type: 'button', class: 'kn hoofd', text: _t('Opnieuw proberen'), onclick: () => location.reload() }))); return; }
-  if (!r.open) { const el = pagina('q-jo'); el.append(h('div', {}, h('h1', { text: r.mode === 'off' ? _t('De quiz staat nu uit') : _t('Log in om mee te doen') }), r.mode === 'off' ? null : h('a', { class: 'kn hoofd', href: '../../web', text: _t('Inloggen') }))); return; }
+  if (!r.open) { const el = pagina('q-jo'); el.append(h('div', {}, h('h1', { text: r.mode === 'off' ? _t('De quiz staat nu uit') : IK.login ? _t('Log in om mee te doen') : _t('Meedoen kan nu alleen met een account') }), r.mode === 'off' || !IK.login ? null : h('a', { class: 'kn hoofd', href: '../../web', text: _t('Inloggen') }))); return; }
   if (code.length === 6) mee(code, g); else if (/^[A-Za-z0-9]{12}$/.test(link)) { await thuis(); bekijk({ link }); } else if (IK.v >= 379 && /^[A-Za-z0-9]{12}$/.test(uitn)) uitnodiging(uitn); else if (IK.v >= 379 && /^[a-z0-9]{15}$/.test(mk)) maakSamen(mk); else thuis();
 })();
