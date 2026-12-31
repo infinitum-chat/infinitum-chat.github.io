@@ -9,9 +9,11 @@ const stuk = (h, a) => (a?.s ? h('i', {}, h('img', { src: a.s, alt: '', draggabl
 /* de instellingen per game uit Admin -> Games (pb415); een oudere server stuurt niets */
 let INST = { mayday: { beeld: 'polder' } };
 export const zetInst = (o) => { INST = { mayday: { beeld: beeldOk(o?.mayday?.beeld) } }; }, inst = () => INST;
+/* Tag: de baan Daken van de stad met vier poppetjes uit het spel; de eerste is de tikker */
+const daken = (h) => h('span', { class: 'tg-sc' }, h('img', { src: 'games/tag/kaart/daken.webp?v=1', alt: '', draggable: false }), ...beeld(['kaart/haai', 'kaart/donut', 'kaart/eend', 'kaart/cactus']).map((a) => stuk(h, a)));
 export const EIGEN = {
   quiz: { naam: () => _t('Quiz'), tekst: () => _t('Maak een quiz en speel hem samen. Meedoen kan met een code, ook zonder account.'), kl: 'gm-quiz', art: blokken(['A', 'B', 'C', 'D', '?', '♪']), ic: ['A', 'B', 'C', 'D'] },
-  tag: { naam: () => _t('Tag'), tekst: () => _t('Ren, spring en blijf uit de buurt van de tikker. Met 2 tot 8 spelers.'), kl: 'gm-tag', art: beeld(['pop1', 'pop2', 'pop3']), ic: beeld(['pop1']) },
+  tag: { naam: () => _t('Tag'), tekst: () => _t('Ren, spring en blijf uit de buurt van de tikker. Met 2 tot 8 spelers.'), kl: 'gm-tag', art: [daken], ic: beeld(['pop1']) },
   mayday: { naam: () => _t('Mayday Madness'), tekst: () => _t('Vlieg, los onderweg elk probleem op en land veilig. Alleen of met hooguit 4 spelers.'), kl: 'gm-mayday', kl2: () => 'mm-' + INST.mayday.beeld, titel: (h) => titel(h, INST.mayday.beeld), art: [(h, groot) => tafereel(h, INST.mayday.beeld, groot ? 'groot' : 'dichtbij')], get ic() { return [{ s: plaat(INST.mayday.beeld, 'ic') }]; } }
 };
 const isEigen = (k) => typeof k === 'string' && k.startsWith('inf:');
