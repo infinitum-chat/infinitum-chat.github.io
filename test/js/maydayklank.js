@@ -1,6 +1,6 @@
 /* Mayday Madness: geluid. Alles wordt gemaakt met Web Audio (het volume komt uit js/tagklank.js, de instrumenten uit js/maydaymuziek.js); de motor, de wind en de regen lopen door zolang je vliegt. */
-import { maak, volume } from './tagklank.js?v=1.0.23';
-import { band, muziek } from './maydaymuziek.js?v=1.0.3';
+import { maak, volume } from './tagklank.js?v=1.0.24';
+import { band, muziek } from './maydaymuziek.js?v=1.0.4';
 let B = null, laatst = {}; const T4 = [74, 78, 81, 86], hz = (m) => 440 * 2 ** ((m - 69) / 12);
 /* een stem door klinkers (twee formanten): voor de gezagvoerder, passagiers en dieren */
 function stem(t, d, f, naar, [a, b], v, o = {}) { const { env, osc, lp, keer } = B, g = env(t, v, .02, d, .025, .5), z = osc('sawtooth', f, t, t + d + .15); z.frequency.linearRampToValueAtTime(naar, t + d); if (o.tril) B.tril(z.detune, 60, o.tril, t, t + d + .15); for (const [q, w, u] of [[a, 1, o.a], [b, .6, o.b], [2700, .16]]) { const x = lp('bandpass', q, 6), k = keer(w); if (u) x.frequency.linearRampToValueAtTime(u, t + d); z.connect(x).connect(k).connect(g); } return g; }
