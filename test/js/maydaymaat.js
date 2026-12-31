@@ -17,14 +17,24 @@ export const waarD = (Q, p) => (Q.sd && (p.k === 'ziek' || p.k === 'ruzie') ? Q.
 /* dezelfde plek in het vliegtuig van buiten (S.crew[..].x) */
 export const buiten = (Q, x, P) => -.36 + G(x / Q.tot, 0, 1) * (.36 + (P.soort === 'neus' ? -.02 : .2));
 export const wil = (S, i) => { const p = S.pas[i]; return p && p.w && !p.srv && !p.wc ? p : null; };
+/* wie er al ergens mee bezig is of erheen loopt: S.crew[..].cl = [[k, i, sinds, wens sinds], ...], k = pr pas schrap haal luik. Na twintig tellen zonder iets te doen mag een ander het weer.
+   Robin (de computer) gaat opzij: kies jij iets waar Robin heen loopt, dan zoekt Robin iets anders */
+const telt = (S, q) => S.t - q[2] < 20 && (q[0] !== 'pas' || (!!wil(S, q[1]) && S.pas[q[1]].ws === q[3]));
+export function bezet(S, ik, k, i) { if (k === 'pr') { const p = S.pr.find((q) => q.id === i); if (p?.wie && S.crew[p.wie]) return p.wie === ik ? '' : p.wie; } for (const [id, w] of Object.entries(S.crew)) if (id !== ik && id !== MAAT && w.cl) for (const q of w.cl) if (q[0] === k && q[1] === i && telt(S, q)) return id; return ''; }
+/* zeg waar je mee bezig bent; wat een ander al heeft valt af */
+export function neem(S, ik, l) { const c = S.crew[ik]; if (!c) return; c.cl = (Array.isArray(l) ? l : []).slice(0, 8).filter((q) => Array.isArray(q) && ['pr', 'pas', 'schrap', 'haal', 'luik'].includes(q[0]) && Number.isInteger(q[1]) && !bezet(S, ik, q[0], q[1]) && (q[0] !== 'pas' || wil(S, q[1]))).map((q) => [q[0], q[1], S.t, q[0] === 'pas' ? S.pas[q[1]].ws : 0]); }
+/* hoeveel er nog is als je weglaat wat anderen al aan het brengen zijn */
+export function over(S, ik, k) { let n = S.inv[k] || 0; for (const [id, w] of Object.entries(S.crew)) if (id !== ik && id !== MAAT && w.cl) for (const q of w.cl) if (q[0] === 'pas' && telt(S, q) && WENS[S.pas[q[1]].w] === k) n--; return n; }
+/* voor wie is wat er op het dienblad ligt? Wat niemand meer wil (of een ander al brengt) gaat eraf */
+export function verdeel(S, ik, heb, eerst, houd = []) { const l = S.pas.filter((p) => wil(S, p.i) && WENS[p.w] && !bezet(S, ik, 'pas', p.i)).sort((a, b) => (b.i === eerst) - (a.i === eerst) || houd.includes(b.i) - houd.includes(a.i) || a.ws - b.ws), mand = [], voor = []; for (const k of heb) { const p = l.find((q) => WENS[q.w] === k && !voor.includes(q.i)); if (p) { mand.push(k); voor.push(p.i); } } return { mand, voor }; }
 /* wat je uit de keuken mee zou nemen: voor wie het langst wacht, hooguit drie dingen (zes met de kar) en niet meer dan er is */
-export function mand(S, eerst, vol = 3) { const l = S.pas.filter((p) => wil(S, p.i) && WENS[p.w]).sort((a, b) => (b.i === eerst) - (a.i === eerst) || a.ws - b.ws), u = [], over = { ...S.inv }; for (const p of l) { const k = WENS[p.w]; if (u.length < vol && over[k] > 0) { over[k]--; u.push(k); } } return u; }
+export function mand(S, eerst, vol = 3, ik = '') { const l = S.pas.filter((p) => wil(S, p.i) && WENS[p.w] && !bezet(S, ik, 'pas', p.i)).sort((a, b) => (b.i === eerst) - (a.i === eerst) || a.ws - b.ws), u = [], er = {}; for (const p of l) { const k = WENS[p.w]; er[k] ??= over(S, ik, k); if (u.length < vol && er[k] > 0) { er[k]--; u.push(k); } } return u; }
 /* met de kar help je in één keer ook de stoelen ernaast */
-export function buren(S, Q, i, heb) { if (!Q.kar) return [i]; const u = [i], over = [...heb], neem = (p) => { const k = WENS[p.w]; if (!k) return p.w !== 'wc'; const j = over.indexOf(k); if (j < 0) return false; over.splice(j, 1); return true; }; neem(S.pas[i]); for (const j of [i - 1, i + 1]) if ((!Q.sd || Q.sd[j] === Q.sd[i]) && Math.abs(Q.st[j] - Q.st[i]) < STEEK * 1.2 && wil(S, j) && neem(S.pas[j])) u.push(j); return u; }
+export function buren(S, Q, i, heb, ik = '') { if (!Q.kar) return [i]; const u = [i], rest = [...heb], pak = (p) => { const k = WENS[p.w]; if (!k) return p.w !== 'wc'; const j = rest.indexOf(k); if (j < 0) return false; rest.splice(j, 1); return true; }; pak(S.pas[i]); for (const j of [i - 1, i + 1]) if ((!Q.sd || Q.sd[j] === Q.sd[i]) && Math.abs(Q.st[j] - Q.st[i]) < STEEK * 1.2 && wil(S, j) && !bezet(S, ik, 'pas', j) && pak(S.pas[j])) u.push(j); return u; }
 /* wie loopt kan minder snel helpen dan wie tikt: hoe voller het vliegtuig, hoe langer de mensen tevreden blijven zitten */
 export function rustig(S, was, n) { const f = Math.max(1, S.pas.length / (6 * Math.max(1, n))); for (const p of S.pas) { if (!p.w && was[p.i] !== p.n && p.n > S.t) p.n = S.t + (p.n - S.t) * f; was[p.i] = p.n; } }
 export class Loper {
-  constructor(x, v) { this.x = x; this.v = v; this.links = false; this.gaat = 0; this.mand = []; this.doel = null; this.d = 0; this.dd = 0; }
+  constructor(x, v) { this.x = x; this.v = v; this.links = false; this.gaat = 0; this.mand = []; this.voor = []; this.doel = null; this.d = 0; this.dd = 0; }
   /* de dichtstbijzijnde keuken: [x, verdieping] */
   keuken(Q) { const l = Q.keuken.map((x, i) => [x, Q.kd[i], Math.abs(x - this.x) + (Q.kd[i] === Math.round(this.d) ? 0 : 60)]).sort((a, b) => a[2] - b[2])[0]; return l; }
   mist(S, i) { const p = wil(S, i), k = p && WENS[p.w]; return k && S.inv[k] > 0 && !this.mand.includes(k) ? k : ''; }
@@ -40,6 +50,8 @@ export class Loper {
     if (d.k === 'schrap' || d.k === 'haal') { const p = S.pas[d.i]; if (!p || (d.k === 'schrap' ? !S.nl || p.br : !S.uit || p.uit)) { this.doel = null; return ''; } return this.loop(Q, Q.st[d.i] + 1.2, dt, .4, Q.sd?.[d.i] || 0) ? 'doe' : ''; }
     if (!wil(S, d.i)) { this.doel = null; return ''; } const e = Q.sd?.[d.i] || 0; if (this.mist(S, d.i)) { const q = this.keuken(Q); return this.loop(Q, q[0], dt, .3, q[1]) ? 'pak' : ''; } return this.loop(Q, Q.st[d.i] + 1.45, dt, .3, e) ? 'doe' : '';
   }
+  /* waar deze loper nu mee bezig is, voor neem() */
+  bezig(S, ik) { const d = this.doel, r = verdeel(S, ik, this.mand, d?.k === 'pas' ? d.i : undefined, this.voor); this.mand = r.mand; this.voor = r.voor; const l = d && d.k !== 'x' && d.k !== 'kk' ? [[d.k, d.k === 'pr' ? d.id : d.i ?? 0]] : []; for (const i of r.voor) if (!l.some((q) => q[0] === 'pas' && q[1] === i)) l.push(['pas', i]); return l; }
   geef(k) { const i = this.mand.indexOf(k); if (i >= 0) this.mand.splice(i, 1); }
 }
 const ERG = { brand: 9, keuken: 8, geit: 5, lek: 6, motor: 6, stuur: 5, wiel: 4, ziek: 4, ijs: 4, stiekem: 3 };
@@ -55,19 +67,20 @@ export class Maat {
   /* ---------- helpen en repareren: één ding tegelijk, rustig aan ---------- */
   help(S, W, dt) {
     const { l, Q } = this, c = S.crew[MAAT]; if (!c || (S.pil === MAAT && S.fase !== 'uit')) { l.doel = null; this.werk = 0; return; } if (S.fase !== 'vlucht' && S.fase !== 'uit') return; const n = (a) => doe(S, W, MAAT, a);
+    { const d = l.doel; if (d && this.werk <= 0 && bezet(S, MAAT, d.k, d.k === 'pr' ? d.id : d.i ?? 0)) { l.doel = null; this.rust = Math.max(this.rust, .4); } neem(S, MAAT, l.bezig(S, MAAT)); }
     // terugzwaaien als jij iets roept
     for (const [id, w] of Object.entries(S.crew)) if (id !== MAAT && w.re && w.re[1] !== this.re && S.t - w.re[1] > .9) { this.re = w.re[1]; n({ a: 're', v: w.re[0] === 2 ? 0 : w.re[0] }); }
     /* bij een noodlanding: iedereen klaarzetten, en daarna iedereen eruit */
     const nood = S.fase === 'uit' ? 'haal' : S.nl && S.pas.some((p) => !p.br) ? 'schrap' : ''; if (nood) {
       if (S.fase === 'uit' && !this.uit) { this.uit = 1; if (S.pil === MAAT) { l.x = Q.deur; l.d = l.dd = 0; } l.doel = null; } if (this.werk > 0) { const p = S.pr.find((q) => q.wie === MAAT); if (p) n({ a: 'los', id: p.id }); this.werk = 0; l.doel = null; } if (l.doel && !['haal', 'schrap', 'luik'].includes(l.doel.k)) l.doel = null;
       if ((this.rust -= dt) > 0) l.gaat = 0; else if (l.doel) { const d = l.doel; if (l.ga(S, Q, dt) === 'doe') { n(d.k === 'luik' ? { a: 'luik' } : { a: d.k, i: d.i }); l.doel = null; this.rust = .7; } }
-      else { l.gaat = 0; this.rust = .2; if (nood === 'haal' && !S.uit.open) { if (S.uit.t > 2.5) l.doel = { k: 'luik' }; } else { const x = l.x + (l.d > .5 ? 60 : 0), q = S.pas.filter((p) => (nood === 'haal' ? !p.uit && (p.pijn || p.an >= 55) : !p.br)).sort((a, b) => Math.abs(Q.st[a.i] + (Q.sd?.[a.i] ? 60 : 0) - x) - Math.abs(Q.st[b.i] + (Q.sd?.[b.i] ? 60 : 0) - x))[0]; if (q) l.doel = { k: nood, i: q.i }; } }
+      else { l.gaat = 0; this.rust = .2; if (nood === 'haal' && !S.uit.open) { if (S.uit.t > 2.5 && !bezet(S, MAAT, 'luik', 0)) l.doel = { k: 'luik' }; } else { const x = l.x + (l.d > .5 ? 60 : 0), q = S.pas.filter((p) => (nood === 'haal' ? !p.uit && (p.pijn || p.an >= 55) : !p.br) && !bezet(S, MAAT, nood, p.i)).sort((a, b) => Math.abs(Q.st[a.i] + (Q.sd?.[a.i] ? 60 : 0) - x) - Math.abs(Q.st[b.i] + (Q.sd?.[b.i] ? 60 : 0) - x))[0]; if (q) l.doel = { k: nood, i: q.i }; } }
       c.x = buiten(Q, l.x, W.P); c.st = -1; return;
     } this.uit = 0; if (S.fase === 'uit') return;
     if (this.werk > 0) { const d = l.doel, p = d?.k === 'pr' && S.pr.find((q) => q.id === d.id); if (d?.k === 'pr' && (!p || p.wie !== MAAT)) { this.werk = 0; l.doel = null; } else if ((this.werk -= dt) <= 0) { if (p) n({ a: 'klaar', id: p.id, deel: S.inv[DEELVAN[p.k]] > 0 ? 1 : 0 }); l.doel = null; this.rust = 1.6; } }
-    else if (l.doel) { const d = l.doel, r = l.ga(S, Q, dt); if (r === 'pak') { l.mand = mand(S, d.i, Q.vol); this.rust = .5; if (l.mist(S, d.i)) l.doel = null; } else if (r === 'doe') { if (d.k === 'pr') { const p = S.pr.find((q) => q.id === d.id); if (p.wie && p.wie !== MAAT) l.doel = null; else { n({ a: 'pak', id: d.id }); this.werk = 8 + (p.z % 5); } } else { const p = S.pas[d.i], w = p.w; if (w === 'wc' && (S.wc > 0 || S.riem)) l.doel = null; else { n({ a: 'geef', i: d.i }); l.geef(WENS[w]); l.doel = null; } this.rust = w === 'praat' ? 2.6 : 1.5; } } }
+    else if (l.doel) { const d = l.doel, r = l.ga(S, Q, dt); if (r === 'pak') { l.mand = mand(S, d.i, Q.vol, MAAT); this.rust = .5; if (l.mist(S, d.i)) l.doel = null; } else if (r === 'doe') { if (d.k === 'pr') { const p = S.pr.find((q) => q.id === d.id); if (p.wie && p.wie !== MAAT) l.doel = null; else { n({ a: 'pak', id: d.id }); this.werk = 8 + (p.z % 5); } } else { const p = S.pas[d.i], w = p.w; if (w === 'wc' && (S.wc > 0 || S.riem)) l.doel = null; else { n({ a: 'geef', i: d.i }); l.geef(WENS[w]); l.doel = null; } this.rust = w === 'praat' ? 2.6 : 1.5; } } }
     else if ((this.rust -= dt) <= 0) {
-      l.gaat = 0; const pr = S.pr.filter((p) => (!p.wie || !S.crew[p.wie]) && S.t - p.at > 3).sort((a, b) => (ERG[b.k] || 2) - (ERG[a.k] || 2) || a.at - b.at)[0], pa = S.pas.filter((p) => wil(S, p.i) && S.t - p.ws > 2.5 && !(p.w === 'wc' && (S.wc > 0 || S.riem)) && (!WENS[p.w] || S.inv[WENS[p.w]] > 0)).sort((a, b) => a.ws - b.ws)[0];
+      l.gaat = 0; const pr = S.pr.filter((p) => !bezet(S, MAAT, 'pr', p.id) && S.t - p.at > 3).sort((a, b) => (ERG[b.k] || 2) - (ERG[a.k] || 2) || a.at - b.at)[0], pa = S.pas.filter((p) => wil(S, p.i) && S.t - p.ws > 2.5 && !(p.w === 'wc' && (S.wc > 0 || S.riem)) && !bezet(S, MAAT, 'pas', p.i) && (!WENS[p.w] || over(S, MAAT, WENS[p.w]) > 0)).sort((a, b) => a.ws - b.ws)[0];
       if (pr) l.doel = { k: 'pr', id: pr.id }; else if (S.omr <= 0 && S.gem !== undefined && S.pas.filter((p) => p.an > 55).length > S.pas.length * .4) { n({ a: 'omr', v: S.pr.length ? 2 : 0 }); this.rust = 3; } else if (pa) l.doel = { k: 'pas', i: pa.i }; else this.rust = .6;
     } else l.gaat = 0;
     c.x = buiten(Q, l.x, W.P); c.st = -1;
