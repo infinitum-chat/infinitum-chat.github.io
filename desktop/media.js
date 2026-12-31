@@ -377,6 +377,7 @@ function create(opts) {
   }
   function startBridge() {
     if (srv || opts.noServer) return;
+    clearInterval(extTimer);   // poort bezet: start() komt hier vaker langs
     const http = opts.http || require('http');
     srv = http.createServer((req, res) => {
       const bad = (c) => { res.statusCode = c; res.end(); };

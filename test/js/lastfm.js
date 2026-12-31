@@ -21,6 +21,7 @@ const ART_OK = /^https:\/\/(?:lastfm\.freetls\.fastly\.net|is\d-ssl\.mzstatic\.c
 const WATCH_EVERY = 20000;   // elke 20 s: Onzichtbaar controleren en het tijdstip verversen
 const PAUSE_MAX = 900000;    // pauze langer dan 15 min = status weg
 const SEEK_TOL = 3000;       // zoveel afwijking van de verwachte positie = er is gesprongen (dan meteen bijwerken)
+const SEEK_FIJN = 700;       // staat dezelfde status er al 10 s, dan werken we ook kleine afwijkingen bij (anders bleef de songtekst bij anderen het hele nummer scheef)
 const DM_WAIT = 12000;       // pb62: de desktopapp moet binnen zoveel ms iets laten weten, anders melden we dat (op de Mac 20 s: macOS wacht op toestemming)
 const PAUSE = '\u23F8\uFE0E';
 // v1.1: de Infinitum-extensie (Chrome/Edge/Brave) en de handleiding op de site
@@ -76,6 +77,53 @@ export function createLastfm(X) {
     quietTimer: 0, raw: null, dm: null, dmMedia: null, dmSub: false, dmWait: null, dmTimer: 0, dmGuard: 0, pausedAt: 0 };
   const cfg = () => X.CFG.lastfm;
   const DM = () => (window.infinitumDesktop && window.infinitumDesktop.media) || (extPresent() ? EXT : null);   // de desktopapp (Windows/Mac) leest Spotify en Apple Music zelf uit; in de browser doet de Infinitum-extensie dat voor open.spotify.com en music.apple.com
+  /* De klok van de server. Elk apparaat loopt een beetje anders; rekende ieder met zijn eigen klok, dan stond de songtekst op het ene apparaat goed en
+     op het andere te vroeg of te laat. We vragen de tijd een paar keer en houden het snelste antwoord aan (dat klopt het best). */
+  const KLOK = { v: 0, at: 0, bezig: false };
+  const nu = () => Date.now() - KLOK.v;
+  async function klok() {
+    if (KLOK.bezig || !X.pbCall || !S.me || Date.now() - KLOK.at < 60000) return;
+    KLOK.bezig = true; KLOK.at = Date.now(); let best = null;
+    try {
+      for (let i = 0; i < 4; i++) {
+        const w0 = Date.now(), t0 = performance.now(), r = await X.pbCall('/api/quiz', { action: 'hallo' }), rtt = performance.now() - t0, s = Number(r && r.now);
+        if (!(s > 1e12)) break;
+        if (Math.abs(Date.now() - w0 - rtt) < 50 && (!best || rtt < best.rtt)) best = { rtt, v: Math.round(w0 + rtt / 2 - s) };
+        await new Promise((k) => setTimeout(k, 400));
+      }
+    } catch { /* geen verbinding: dan zoals het was */ }
+    if (best && best.rtt < 3000) KLOK.v = best.v;
+    KLOK.bezig = false;
+  }
+  setInterval(() => { if (S.me && !document.hidden && Date.now() - KLOK.at > 1200000) klok(); }, 30000);   // ook na slaapstand opnieuw
+  /* De plek in het nummer bijstellen. Een meting komt altijd iets te laat aan of is afgerond, dus hij loopt achter en nooit voor: de verste van de laatste
+     metingen klopt het best. Twee keer duidelijk lager = echt terug (gehaperd of een stukje terug), een grote sprong geldt meteen. */
+  function gelijk(md) {
+    if (!md || md.playing === false || !(Number(md.dur) > 0) || DJN[md.app]) { st.gl = null; return md; }
+    const k = [md.app, md.title, md.artist, md.dur].join('|'), ts = Number(md.ts) || Date.now(), o = (Number(md.pos) || 0) - ts;
+    if (!st.gl || st.gl.k !== k) st.gl = { k, l: [], laag: null, n: 0 };
+    const g = st.gl; g.n++; g.at = Date.now();
+    if (g.l.length) {
+      const top = Math.max(...g.l);
+      if (o > top + 1500 || o < top - 3000) { g.l = []; g.laag = null; g.n = 1; }
+      else if (o < top - 600) { if (g.laag !== null) { g.l = [g.laag]; g.laag = null; g.n = 1; } else { g.laag = o; g.n = Math.min(g.n, 4); } }
+      else g.laag = null;
+    }
+    g.l.push(o); if (g.l.length > 8) g.l.shift();
+    if (Number(md.pos) % 1000) g.fijn = true;   // geeft de app alleen hele seconden door, dan ligt het echte punt iets verder
+    const top = Math.max(...g.l), bij = g.fijn ? 0 : Math.max(0, Math.min(250, (Math.min(...g.l) + 1000 - top) / 2));
+    return Object.assign({}, md, { ts, pos: Math.max(0, Math.min(Number(md.dur), top + bij + ts)) });
+  }
+  // de desktopapp meldt zelf alleen grote sprongen: daarom vragen we de plek zelf opnieuw. Aan het begin van een nummer snel achter elkaar, daarna af en toe,
+  // en vaker als je eigen songtekst openstaat. (start() terwijl hij al loopt = meteen de stand van nu doorgeven)
+  function meetTick() {
+    const d = DM(), g = st.gl, u = S.me && S.me.uid;
+    if (!u || !g || !d || d === EXT || !d.supported || !enabled() || st.state !== 'playing' || !st.raw || !st.raw.pl) return;
+    const zie = (w) => !!w && [...w.querySelectorAll('.mp-now[data-uid]')].some((el) => el.dataset.uid === u);
+    let open = zie(document) || !!document.querySelector('.mp2[data-mpu="' + CSS.escape(u) + '"]'); try { open = open || zie(X.pipWin?.()?.document); } catch { /* geen zwevend venster */ }
+    // wisselende tussenpozen: sommige apps geven alleen hele seconden door, en dan moet niet elke meting op hetzelfde punt van de seconde vallen
+    if (Date.now() - g.at >= (g.n < 6 ? (g.n % 2 ? 900 : 2800) : open ? 7000 + g.n % 3 * 1500 : 60000)) { g.at = Date.now(); d.start(); }
+  }
   const viaExt = () => !window.infinitumDesktop && extPresent();
   const linked = () => cfg().src === 'desktop';
   const enabled = () => !!(S.me && linked() && cfg().show);
@@ -96,20 +144,20 @@ export function createLastfm(X) {
     return { n: n + (add ? 1 : 0), ms: ms + (cont ? Math.min(gap, MUSIC_GAP) : 0), at: now, lk: add ? key : lk };
   }
   async function publish(j, force) {
-    const a = { k: 'music', t: String(j.title).slice(0, 120), a: String(j.artist).slice(0, 120), at: Date.now() };
+    const a = { k: 'music', t: String(j.title).slice(0, 120), a: String(j.artist).slice(0, 120), at: nu() };
     if (j.art && ART_OK.test(j.art)) a.i = j.art;
     if (j.u && okLink(j.u) && !st.noU) a.u = j.u;   // pb66: direct naar het nummer
     if (cfg().bg) a.bg = true;   // v0.36: ook tonen als ik offline ben
     // pb61 (Desktopapp): duur (d), positie op tijdstip `at` (p) en pauze (pl: false). Anderen rekenen de balk zelf door.
-    if (j.d > 0) { a.d = Math.floor(j.d); a.p = Math.min(a.d, Math.max(0, Math.floor((j.p || 0) + (j.pl === false ? 0 : Math.max(0, a.at - (j.ts || a.at)))))); }
+    if (j.d > 0) { a.d = Math.floor(j.d); a.p = Math.min(a.d, Math.max(0, Math.floor((j.p || 0) + (j.pl === false ? 0 : Math.max(0, Date.now() - (j.ts || Date.now())))))); }
     if (j.pl === false) a.pl = false;
     if (j.dj && !st.noDj) { a.dj = j.dj; if (j.nt) { a.nt = j.nt; a.na = j.na; if (j.nm) a.nm = true; } }   // 1.1.19: DJ-app, en het volgende nummer
     const mine = S.profile?.activity, ref = st.last || mine;
     const same = ref && ref.t === a.t && ref.a === a.a && (ref.i || '') === (a.i || '') && !!ref.bg === !!a.bg
-      && (ref.u || '') === (a.u || '') && (ref.pl === false) === (a.pl === false) && (Number(ref.d) || 0) === (a.d || 0) && Math.abs(posNow(ref, a.at) - (a.d ? a.p : 0)) <= SEEK_TOL
+      && (ref.u || '') === (a.u || '') && (ref.pl === false) === (a.pl === false) && (Number(ref.d) || 0) === (a.d || 0) && Math.abs(posNow(ref, a.at) - (a.d ? a.p : 0)) <= (nu() - (ref.at || 0) > 10000 ? SEEK_FIJN : SEEK_TOL)
       && (ref.dj || '') === (a.dj || '') && (ref.nt || '') === (a.nt || '') && (ref.na || '') === (a.na || '') && !!ref.nm === !!a.nm;   // v0.36: komt de hoes later binnen, dan meteen bijwerken
     const gone = !mine || mine.k !== 'music';   // pb225: iets (een ander apparaat) heeft je status gewist: meteen terugzetten
-    if (same && !force && !gone && Date.now() - (ref.at || 0) < BEAT) return;   // niets nieuws (ook als een ander apparaat/tabblad/de Worker het al deed)
+    if (same && !force && !gone && nu() - (ref.at || 0) < BEAT) return;   // niets nieuws (ook als een ander apparaat/tabblad/de Worker het al deed)
     st.last = a;
     try {
       // in een transactie: de Worker (achtergrond) en andere apparaten schrijven dezelfde statistiek, zo tellen we nooit dubbel
@@ -156,7 +204,7 @@ export function createLastfm(X) {
       await runTransaction(db, async (tx) => {
         const snap = await tx.get(meRef()), m = snap.exists() ? snap.data().music : null;
         const upd = { activity: deleteField() };
-        if (m && typeof m === 'object') upd.music = bump(m, '', Date.now(), true);   // de laatste luisterminuut nog bijtellen
+        if (m && typeof m === 'object') upd.music = bump(m, '', nu(), true);   // de laatste luisterminuut nog bijtellen
         tx.update(meRef(), upd);
       });
     } catch (e) {
@@ -170,7 +218,7 @@ export function createLastfm(X) {
   // Geen Worker, geen sleutel en geen account bij een derde nodig. YouTube telt mee via de extensie.
   const MSG_NODM = 'Je muziekstatus komt van de Infinitum-desktopapp (Windows of Mac, versie 1.1.0 of hoger) of van de Infinitum-browserextensie (Chrome of Edge). Dit apparaat heeft geen van beide.';
   function dmStop() {
-    clearInterval(st.dmTimer); st.dmTimer = 0; clearTimeout(st.quietTimer); st.quietTimer = 0; clearTimeout(st.dmGuard); st.dmGuard = 0; st.dm = null; st.dmMedia = null; st.pausedAt = 0;
+    clearInterval(st.dmTimer); st.dmTimer = 0; clearInterval(st.meetTimer); st.meetTimer = 0; st.gl = null; clearTimeout(st.quietTimer); st.quietTimer = 0; clearTimeout(st.dmGuard); st.dmGuard = 0; st.dm = null; st.dmMedia = null; st.pausedAt = 0;
     const d = DM(); if (d) { try { d.stop(); } catch { /* app sluit af */ } }
   }
   function dmOpen() {
@@ -181,7 +229,7 @@ export function createLastfm(X) {
     if (!st.dmSub) { st.dmSub = true; d.onMessage(dmOnMsg); }
     setState('off', '');
     d.start();
-    st.dmTimer = setInterval(dmWatch, WATCH_EVERY);
+    st.dmTimer = setInterval(dmWatch, WATCH_EVERY); clearInterval(st.meetTimer); st.meetTimer = setInterval(meetTick, 1000);
     // pb62: komt er niets terug (script start niet, geen toestemming, oude app), dan niet eindeloos op "Bezig met controleren" blijven staan
     st.dmGuard = setTimeout(() => {
       st.dmGuard = 0;
@@ -207,7 +255,7 @@ export function createLastfm(X) {
     const w = st.dmWait; if (w) { st.dmWait = null; w(m); }
     if (!enabled()) return;
     if (m.type === 'error') { st.raw = null; st.now = null; setState('nomedia', clTxt(m.reason, 300) || _t('Spotify en Apple Music uitlezen lukt niet.')); return; }
-    if (m.type === 'state') { st.dmMedia = m.media || null; applyMedia(st.dmMedia); }
+    if (m.type === 'state') { st.dmMedia = gelijk(m.media || null); applyMedia(st.dmMedia); }
   }
   function applyMedia(md) {
     if (!enabled()) return;
@@ -327,6 +375,7 @@ export function createLastfm(X) {
   function start() {
     stop();
     if (enabled()) dmOpen();
+    KLOK.at = 0; klok();
     spStatus();   // pb147: is Spotify via de server gekoppeld?
     schedulePrompt();
   }
@@ -445,7 +494,7 @@ export function createLastfm(X) {
     // het nummer is volgens de berekening afgelopen: meteen kijken (hooguit 3x per nummer)
     document.querySelectorAll('.act[data-uid]:not([hidden]), .cm[data-uid]:not([hidden])').forEach(el => {
       const uid = el.dataset.uid, a = activityOf(uid);
-      if (!a || a.src !== 'sp' || a.pl === false || !(Number(a.d) > 0) || posNow(a, now) < a.d - 500) return;
+      if (!a || a.src !== 'sp' || a.pl === false || !(Number(a.d) > 0) || posNow(a, nu()) < a.d - 500) return;
       const k = uid + '|' + a.at, n = POKE.ends.get(k) || 0;
       if (n < 3 && now - (POKE.last.get(uid) || 0) >= 12000) { POKE.ends.set(k, n + 1); poke(uid); }
     });
@@ -642,7 +691,7 @@ export function createLastfm(X) {
     const d = data || PROF[uid] || (uid === S.me?.uid ? S.profile : null);
     let a = d && d.activity;
     if (!a || a.k !== 'music' || typeof a.t !== 'string' || typeof a.a !== 'string' || !a.t) return null;
-    if (!(Date.now() - Number(a.at || 0) < (a.src === 'am' && a.pl === false ? PAUSE_MAX : a.src === 'am' && Number(a.d) > 0 ? Math.max(0, Number(a.d) - (Number(a.p) || 0)) + 15000 : STALE))) return null;   // pb255: van de iPhone-knop: staat tot het nummer volgens de duur (d) voorbij is (+15 s), er komt geen verversing; zonder duur 5,5 min
+    if (!(nu() - Number(a.at || 0) < (a.src === 'am' && a.pl === false ? PAUSE_MAX : a.src === 'am' && Number(a.d) > 0 ? Math.max(0, Number(a.d) - (Number(a.p) || 0)) + 15000 : STALE))) return null;   // pb255: van de iPhone-knop: staat tot het nummer volgens de duur (d) voorbij is (+15 s), er komt geen verversing; zonder duur 5,5 min
     if (a.u && !okLink(a.u)) { a = Object.assign({}, a); delete a.u; }   // een vreemd adres uit iemands profiel nooit gebruiken
     if ((a.dj && !DJN[a.dj]) || (a.nt != null && !(typeof a.nt === 'string' && typeof a.na === 'string' && a.nt && a.na && DJN[a.dj]))) {   // 1.1.19: DJ-velden alleen als ze kloppen
       a = Object.assign({}, a); if (!DJN[a.dj]) delete a.dj; delete a.nt; delete a.na; delete a.nm;
@@ -1086,7 +1135,7 @@ export function createLastfm(X) {
     let cur = a, waits = 0;
     const paint = () => {
       if (uid) { const n = activityOf(uid, null, true); if (n && n.t === a.t && n.a === a.a && Number(n.d) > 0) cur = n; }   // het nieuwste uit het profiel (gesprongen, pauze)
-      const d = Number(cur.d) || 0, p = posNow(cur, Date.now());
+      const d = Number(cur.d) || 0, p = (uid ? eigenPos(uid, cur) : null) ?? posNow(cur, nu());
       fill.style.width = (d ? p / d * 100 : 0).toFixed(1) + '%'; t1.textContent = fmtClock(p); t2.textContent = fmtClock(d);
       bar.classList.toggle('paused', cur.pl === false);
     };
@@ -1592,7 +1641,13 @@ export function createLastfm(X) {
 
   // pb222: voor het muziekprofiel: het kaartje (zonder door te linken naar het profiel) en de positie in het nummer nu (ms), of null als die niet bekend is
   const mpCard = (a, uid) => trackCard(a, undefined, uid, true);
-  const posOf = (uid, a) => { const n = activityOf(uid, null, true), c = n && n.t === a.t && n.a === a.a ? n : a; return Number(c.d) > 0 && c.p !== undefined ? posNow(c, Date.now()) : null; };
+  // speelt het op dit apparaat, dan de meting van dit apparaat zelf: zonder omweg via de server en zonder verschil tussen klokken
+  function eigenPos(uid, a) {
+    if (!S.me || uid !== S.me.uid) return null;
+    const r = ytOwnOn() ? st.yt : enabled() && st.state === 'playing' ? st.raw : null;
+    return r && r.d > 0 && r.title === a.t && r.artist === a.a && r.pl === (a.pl !== false) ? Math.max(0, Math.min(r.d, r.p + (r.pl ? Date.now() - r.ts : 0))) : null;
+  }
+  const posOf = (uid, a) => { const n = activityOf(uid, null, true), c = n && n.t === a.t && n.a === a.a ? n : a; return eigenPos(uid, c) ?? (Number(c.d) > 0 && c.p !== undefined ? posNow(c, nu()) : null); };
   // pb229: hoes van een nummer (meest geluisterde nummers kennen geen hoes): via dezelfde iTunes-zoekopdracht
   const trackArt = (t, ar) => artLook({ t, a: ar });   // pb257
   // v2.4.38: het adres van het fragment van 30 s (voor het filmpje van het maandoverzicht); '' = geen fragment
