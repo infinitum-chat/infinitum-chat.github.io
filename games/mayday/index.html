@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-  <meta name="theme-color" content="#21488a">
+  <meta name="theme-color" content="#86b9b6">
   <meta name="color-scheme" content="dark light">
   <title>Mayday Madness · Infinitum</title>
   <meta name="description" content="Alles gaat stuk, jij moet landen. Vlieg alleen of samen, verzorg je passagiers en spaar voor een groter vliegtuig.">
@@ -19,13 +19,14 @@
       var s = JSON.parse(localStorage.getItem('infinitum-settings') || '{}'), t = s.theme || 'dark';
       document.documentElement.dataset.theme = t === 'system' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : t === 'light' ? 'light' : 'dark';
       var tl = localStorage.getItem('infinitum-lang'); if (!tl && !/^nl/i.test(navigator.language || 'nl')) { tl = 'en'; localStorage.setItem('infinitum-lang', 'en'); }
-      if (tl === 'en' || tl === 'eend') { document.documentElement.lang = tl === 'en' ? 'en' : 'x-eend'; document.write('<script src="../../js/lang/en.js?v=1.0.118"><\/script>' + (tl === 'eend' ? '<script src="../../js/lang/eends.js?v=1.0.96"><\/script>' : '')); }
+      if (tl === 'en' || tl === 'eend') { document.documentElement.lang = tl === 'en' ? 'en' : 'x-eend'; document.write('<script src="../../js/lang/en.js?v=1.0.119"><\/script>' + (tl === 'eend' ? '<script src="../../js/lang/eends.js?v=1.0.97"><\/script>' : '')); }
     } catch (e) {}
   </script>
   <link rel="preload" href="../../assets/fonts/overpass.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../../assets/fonts/londrina-solid.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="../tag/tag.css?v=1.0.5">
-  <link rel="stylesheet" href="mayday.css?v=1.0.2">
-  <script type="module" src="../../js/mayday.js?v=1.0.6"></script>
+  <link rel="stylesheet" href="mayday.css?v=1.0.3">
+  <script type="module" src="../../js/mayday.js?v=1.0.7"></script>
 </head>
 <body>
   <div id="mayday"></div>
