@@ -1,4 +1,4 @@
-import { _t, _ta, _df, _x, _nl, userText, lang } from './i18n.js?v=1.0.123';
+import { _t, _ta, _df, _x, _nl, userText, lang } from './i18n.js?v=1.0.124';
 import { app as fbApp, auth, db, googleProvider, VAPID_KEY, PUSH_URL, CLOUDINARY_CLOUD, CLOUDINARY_PRESET, getMessaging, getToken, deleteToken, pushSupported } from './firebase.js?v=1.0.19';
 import { BACKEND, PB_ADDR as PB_BASE, pbLogin, pbLogout, pbDeleteAccount, pbCall, pbBeacon, pbUpload } from './db.js?v=1.0.33';
 import {
@@ -12,51 +12,51 @@ import {
   limit, onSnapshot, serverTimestamp, writeBatch, arrayUnion, arrayRemove, deleteField, Timestamp, runTransaction
 } from './db.js?v=1.0.33';
 
-import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.110';
-import { createVerhaal } from './verhaal.js?v=1.0.83';   // verhalen en de Streakr-score
-import { createSpel, SPEL_IC, quizLink, quizRest } from './speltab.js?v=1.0.49';   // pb377: Games (quiz)
-import { createFeed, FEED_IC } from './feed.js?v=1.0.79';   // pb364: de Feed
-import { createStreakr } from './streakr.js?v=2.3.136';
-import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.84';
-import { createLastfm } from './lastfm.js?v=2.4.156';
-import { createMusicProfile } from './musicprofile.js?v=1.3.115';   // pb222
+import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.111';
+import { createVerhaal } from './verhaal.js?v=1.0.84';   // verhalen en de Streakr-score
+import { createSpel, SPEL_IC, quizLink, quizRest } from './speltab.js?v=1.0.50';   // pb377: Games (quiz)
+import { createFeed, FEED_IC } from './feed.js?v=1.0.80';   // pb364: de Feed
+import { createStreakr } from './streakr.js?v=2.3.137';
+import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.85';
+import { createLastfm } from './lastfm.js?v=2.4.157';
+import { createMusicProfile } from './musicprofile.js?v=1.3.116';   // pb222
 import { flits } from './flits.js?v=1.0.0';
-import { createStatus } from './status.js?v=1.0.22';   // pb402: je status als wolkje
-import { createGames, GAME_IC, playTime } from './games.js?v=1.0.121';   // pb306: wat je speelt
-import { createJam, JAM_IC } from './jam.js?v=1.0.72';   // pb359: samen luisteren
-import { createPlayer } from './player.js?v=1.0.122';   // pb249: je muziekapp bedienen + afspeellijsten (testsite)
+import { createStatus } from './status.js?v=1.0.23';   // pb402: je status als wolkje
+import { createGames, GAME_IC, playTime } from './games.js?v=1.0.122';   // pb306: wat je speelt
+import { createJam, JAM_IC } from './jam.js?v=1.0.73';   // pb359: samen luisteren
+import { createPlayer } from './player.js?v=1.0.123';   // pb249: je muziekapp bedienen + afspeellijsten (testsite)
 import './fs-idle.js?v=2.4.2';
-import { createCalls } from './call.js?v=2.4.119';
-import { createHerlaad } from './herlaad.js?v=1.0.21';
-import { createVoice, VIC } from './voice.js?v=2.4.119';
-import { dockRefresh, laag } from './dock.js?v=2.0.118';
-import { createGiveaways, CADEAU } from './giveaways.js?v=1.0.88';
-import { createShop } from './shoppg.js?v=1.0.86';
-import { createLeaderboard } from './lbpg.js?v=1.0.85';
-import { createInventory } from './invpg.js?v=1.0.85';
-import { createAiLog } from './ailog.js?v=1.0.84';
-import { createQuests } from './quests.js?v=1.0.89';
-import { createIdeeen, ideeId, ideeRest, LAMP_IC } from './ideeen.js?v=1.0.51';
-import { createTickets } from './tickets.js?v=1.2.117';
-import { createForum } from './forum.js?v=1.3.115';
-import { createPolls } from './polls.js?v=1.2.128';
+import { createCalls } from './call.js?v=2.4.120';
+import { createHerlaad } from './herlaad.js?v=1.0.22';
+import { createVoice, VIC } from './voice.js?v=2.4.120';
+import { dockRefresh, laag } from './dock.js?v=2.0.119';
+import { createGiveaways, CADEAU } from './giveaways.js?v=1.0.89';
+import { createShop } from './shoppg.js?v=1.0.87';
+import { createLeaderboard } from './lbpg.js?v=1.0.86';
+import { createInventory } from './invpg.js?v=1.0.86';
+import { createAiLog } from './ailog.js?v=1.0.85';
+import { createQuests } from './quests.js?v=1.0.90';
+import { createIdeeen, ideeId, ideeRest, LAMP_IC } from './ideeen.js?v=1.0.52';
+import { createTickets } from './tickets.js?v=1.2.118';
+import { createForum } from './forum.js?v=1.3.116';
+import { createPolls } from './polls.js?v=1.2.129';
 // v2.0.0 pb125: de tekenstudio (Sparks -> Maken); pb151: zit nu in de editor zelf. v2.2.2: wordt pas geladen als je Maken opent (studioLoad)
-import { createSched } from './sched.js?v=1.2.125';
+import { createSched } from './sched.js?v=1.2.126';
 import { ZM, zp, zvw, zvh, zrect, zsrect, zset, zmeasure } from './zoom.js?v=1.2.21';
 import { tekstMaat } from './tekstmaat.js?v=1.0.0';   // tekst op iPad en iPhone laten meeschalen
-import { createGifs, GIF_TEXT, isGifUrl, gifUrl } from './gif.js?v=1.2.127';
-import { createLangUI } from './langui.js?v=1.0.108';   // taal kiezen (Nederlands / Engels / Eends)
+import { createGifs, GIF_TEXT, isGifUrl, gifUrl } from './gif.js?v=1.2.128';
+import { createLangUI } from './langui.js?v=1.0.109';   // taal kiezen (Nederlands / Engels / Eends)
 import { wek } from './sfx.js?v=2.4.4';
 import { kwak } from './eendgeluid.js?v=1.0.1';
-import { createEmbeds } from './embed.js?v=2.4.114';
-import { buildVoiceSettings } from './audio-settings.js?v=1.3.112';
-import { buildCamSettings } from './camera.js?v=2.4.111';   // v2.3.2: camera-instellingen
-import { maakSpraak } from './spraak.js?v=1.0.96';   // spraakberichten (Prime)
-import { onFx, loadFx, syncFx, fxIsDefault, fxHasLocal, applyRemoteFx } from './audio-fx.js?v=1.3.112';
-import { ICON as EMOJI_ICON, loadEmoji, createEmojiPicker, attachEmojiSuggest, replaceShortcodes, hasShortcode } from './emoji.js?v=1.2.125';
+import { createEmbeds } from './embed.js?v=2.4.115';
+import { buildVoiceSettings } from './audio-settings.js?v=1.3.113';
+import { buildCamSettings } from './camera.js?v=2.4.112';   // v2.3.2: camera-instellingen
+import { maakSpraak } from './spraak.js?v=1.0.97';   // spraakberichten (Prime)
+import { onFx, loadFx, syncFx, fxIsDefault, fxHasLocal, applyRemoteFx } from './audio-fx.js?v=1.3.113';
+import { ICON as EMOJI_ICON, loadEmoji, createEmojiPicker, attachEmojiSuggest, replaceShortcodes, hasShortcode } from './emoji.js?v=1.2.126';
 import { createWachtrij } from './wachtrij.js?v=1.0.0';
-import { zeker, vulIn } from './zeker.js?v=1.0.51';
-import { createMeldingen } from './melding.js?v=1.0.54';
+import { zeker, vulIn } from './zeker.js?v=1.0.52';
+import { createMeldingen } from './melding.js?v=1.0.55';
 
 const APP_VERSION = 'v4.0.0';
 // telefoon of tablet? Niet alleen op de aanwijzer vertrouwen: sommige Samsung-telefoons (en geïnstalleerde apps) melden hover/fine pointer
@@ -6885,14 +6885,14 @@ const duckBusy = () => CALLS.inCall() || VOICE.active(), duckSound = () => local
 const DUCK_RE = /^(kwak[\s!?.,~]*)+$/i;
 async function duckFound() {
   if (!S.me || !LUI.found()) return;
-  try { (await import('./eend.js?v=1.0.110')).ontdek({ h, geluid: duckSound, probeer: () => { closeDialog(); LUI.choose('eend'); } }); } catch { toast(_t('Je hebt Eends ontdekt!')); }
+  try { (await import('./eend.js?v=1.0.111')).ontdek({ h, geluid: duckSound, probeer: () => { closeDialog(); LUI.choose('eend'); } }); } catch { toast(_t('Je hebt Eends ontdekt!')); }
 }
 const duckWek = (t) => { if (typeof t === 'string' && !LUI.known() && DUCK_RE.test(t.trim())) wek(); };   // het ei klinkt pas na het versturen, maar geluid moet meteen bij de tik beginnen (iPhone)
 const duckCheck = (t) => { if (typeof t === 'string' && !LUI.known() && DUCK_RE.test(t.trim())) duckFound(); };
 let EAPP = null, EDANS = null, EPOST = null;
 function duckApp() {   // de laad-eend, de typ-eend, de dansende eend en de postbode-eend: horen bij het uiterlijk van Eends
   const aan = lang() === 'eend'; if (!aan) { EAPP?.eendApp(false); return; }
-  import('./eendapp.js?v=1.0.98').then((m) => { EAPP = m; m.eendApp(lang() === 'eend'); }).catch(() => {});
+  import('./eendapp.js?v=1.0.99').then((m) => { EAPP = m; m.eendApp(lang() === 'eend'); }).catch(() => {});
   import('./eenddans.js?v=1.0.0').then((m) => { EDANS = m; }).catch(() => {}); import('./eendpost.js?v=1.0.2').then((m) => { EPOST = m; }).catch(() => {});
 }
 /* grapje 'niet doen': stuurt één bepaald iemand één bepaald woord in het gesprek dat open staat, dan springt er een ventje in beeld (js/nietdoen.js) */
@@ -6905,29 +6905,29 @@ const iddOn = () => !!IDD.re && !!IDD.user && (IDD.mode === 'all' || (IDD.mode =
 function iddCheck(l) {
   for (const m of l) if (typeof m.text === 'string' && IDD.re.test(m.text) && !IDD.done.has(m.id) && Date.now() - m.createdAt.toMillis() < 3e5 && String(PROF[m.uid]?.username || m.name || '').toLowerCase() === IDD.user) { IDD.done.add(m.id); iddShow(); }
 }
-const iddShow = () => import('./nietdoen.js?v=1.0.101').then((m) => m.nietdoen({ h, geluid: duckSound() })).catch(() => {});
+const iddShow = () => import('./nietdoen.js?v=1.0.102').then((m) => m.nietdoen({ h, geluid: duckSound() })).catch(() => {});
 
 /* de andere grapjes (Admin -> Grapjes): config/grap { <grapje>: off | mods | all } van de server (pb323). Elk grapje is een eigen bestand dat pas laadt als het nodig is */
 const GRAP = { mode: {}, stop: {}, subs: new Set(), gehad: new Set(), pizza: null, logo: null };
 const GRAPJES = {
   kat: { titel: 'De kat op je typvak', uitleg: 'Typ “miauw” in een chat en er komt een kat op je typvak liggen. Hij kijkt je muis na, valt in slaap, mept af en toe een letter weg en spint als je hem aait. Aai je te lang, dan krijg je een tik.',
-    woord: /^((m+i+a+u+w+|m+e+o+w+)[\s!?.~,]*)+$/i, cls: '.gr-kat', laad: () => import('./grapkat.js?v=1.0.102').then(m => m.kat(grapX())) },
+    woord: /^((m+i+a+u+w+|m+e+o+w+)[\s!?.~,]*)+$/i, cls: '.gr-kat', laad: () => import('./grapkat.js?v=1.0.103').then(m => m.kat(grapX())) },
   zwaar: { titel: 'Zwaartekracht kapot', uitleg: 'Verstuur een bericht met “oeps” erin (ook midden in een zin) en alles op je scherm valt naar beneden. Je kunt ermee gooien tot je zelf de bouwvakker belt; die zet alles weer terug.', groot: true,
-    woord: /(^|[^\p{L}\p{N}/.@#_-])(o+e+ps(ie)?|oo+ps|whoops)(?![\p{L}\p{N}_-])/iu, cls: '.gr-val, .gr-bouw', laad: async () => { await (await import('./taalshow.js?v=1.0.5')).toetsenbordWeg().catch(() => {}); return (await import('./grapzwaar.js?v=1.0.104')).zwaar(grapX()); } },
+    woord: /(^|[^\p{L}\p{N}/.@#_-])(o+e+ps(ie)?|oo+ps|whoops)(?![\p{L}\p{N}_-])/iu, cls: '.gr-val, .gr-bouw', laad: async () => { await (await import('./taalshow.js?v=1.0.5')).toetsenbordWeg().catch(() => {}); return (await import('./grapzwaar.js?v=1.0.105')).zwaar(grapX()); } },
   luiaard: { titel: 'De luiaard', uitleg: 'Zegt iemand “ik kom zo” in een chat die open staat, dan zakt er heel langzaam een luiaard aan een touw naar beneden. Hij zwaait in slow motion en is na een halve minuut weer weg.', samen: true, rust: 60000,
-    woord: /(^|[^\p{L}])(ik kom (er )?zo|be right back|brb)(?![\p{L}])/iu, cls: '.gr-lui', laad: () => import('./grapluiaard.js?v=1.0.102').then(m => m.luiaard(grapX())) },
+    woord: /(^|[^\p{L}])(ik kom (er )?zo|be right back|brb)(?![\p{L}])/iu, cls: '.gr-lui', laad: () => import('./grapluiaard.js?v=1.0.103').then(m => m.luiaard(grapX())) },
   pizza: { titel: 'Pizza', uitleg: 'Zegt iemand “honger” in een chat die open staat, dan brengt een scooter een pizza. In een server mag iedereen één punt pakken, in een DM ieder een halve. Wie eet, zet 🍕 bij het bericht.', samen: true, rust: 20000,
-    woord: /(^|[^\p{L}])(honger|hungry)(?![\p{L}])/iu, cls: '.gr-pizza', laad: (m) => import('./grappizza.js?v=1.0.102').then(q => { const z = q.pizza(grapX(), { dm: !!m && S.chat?.type === 'dm', ik: S.me.uid, los: !m, pak: () => pizzaPak(m.id) }); if (m) { GRAP.pizza = { id: m.id, bij: z.bij }; pizzaBij(S.chat?.lastMsgs); } return z.stop; }) },
+    woord: /(^|[^\p{L}])(honger|hungry)(?![\p{L}])/iu, cls: '.gr-pizza', laad: (m) => import('./grappizza.js?v=1.0.103').then(q => { const z = q.pizza(grapX(), { dm: !!m && S.chat?.type === 'dm', ik: S.me.uid, los: !m, pak: () => pizzaPak(m.id) }); if (m) { GRAP.pizza = { id: m.id, bij: z.bij }; pizzaBij(S.chat?.lastMsgs); } return z.stop; }) },
   spook: { titel: 'Het spook', uitleg: 'Verstuur je rond middernacht (tussen half 12 en 1 uur) “boe”, dan gaat het licht uit. Je muis is een zaklamp: vang het spook drie keer.', groot: true, tijd: () => { const d = new Date(), t = d.getHours() * 60 + d.getMinutes(); return t >= 1410 || t < 60; },
-    woord: /^bo+(e+h?)?[\s!?.…]*$/i, cls: '.gr-nacht', laad: () => import('./grapspook.js?v=1.0.102').then(m => m.spook(grapX())) },
+    woord: /^bo+(e+h?)?[\s!?.…]*$/i, cls: '.gr-nacht', laad: () => import('./grapspook.js?v=1.0.103').then(m => m.spook(grapX())) },
   logo: { titel: 'Het boze logo', uitleg: 'Tik 10 keer achter elkaar op het Infinitum-logo. Het wordt steeds bozer, loopt weg en komt terug met een koffertje.', groot: true,
-    cls: '.gr-logo', laad: (n) => import('./graplogo.js?v=1.0.102').then(m => { const l = m.logo(grapX()); if (!l) return null; GRAP.logo = l; if (n) l.tik(n); else l.loop(); return l.stop; }) },
+    cls: '.gr-logo', laad: (n) => import('./graplogo.js?v=1.0.103').then(m => { const l = m.logo(grapX()); if (!l) return null; GRAP.logo = l; if (n) l.tik(n); else l.loop(); return l.stop; }) },
   aap: { titel: 'De aap bij de schakelaar', uitleg: 'Zet je in Instellingen dezelfde schakelaar 5 keer snel achter elkaar om, dan komt er een aap die hem steeds terugzet. Je instelling zelf blijft wat hij was.', groot: true,
-    cls: '.gr-aap', laad: (zoek) => import('./grapaap.js?v=1.0.102').then(m => m.aap(grapX(), zoek || aapProef())) },
+    cls: '.gr-aap', laad: (zoek) => import('./grapaap.js?v=1.0.103').then(m => m.aap(grapX(), zoek || aapProef())) },
   ufo: { titel: 'De ufo', uitleg: 'Raak je de app 3 minuten niet aan terwijl hij wel open staat, dan straalt een ufo je profielfoto omhoog. Beweeg je muis en hij laat hem vallen. Hooguit één keer per half uur.', groot: true,
-    cls: '.gr-ufo', laad: (echt) => import('./grapufo.js?v=1.0.102').then(m => m.ufo(grapX(), $('#meAvatar > *'), echt ? 0 : 5500)) },
+    cls: '.gr-ufo', laad: (echt) => import('./grapufo.js?v=1.0.103').then(m => m.ufo(grapX(), $('#meAvatar > *'), echt ? 0 : 5500)) },
   ren: { titel: 'De wegspringende knop', uitleg: 'Wil je op een DM of op je instellingen klikken, dan krijgt die soms (1 op de 8 keer, hooguit eens per 3 minuten) beentjes en springt weg. Ga er met je muis achteraan: na een paar sprongen is hij moe en kun je klikken. Doe je niets, dan loopt hij vanzelf terug.', groot: true, pb: 324,
-    cls: '.gr-ren', laad: (zoek) => import('./grapren.js?v=1.0.101').then(m => m.ren(grapX(), { zoek: zoek || (() => renZie('#settingsBtn') || renZie('[data-grap="ren"] .intro-acts button')), muis: RENM, raak: (t) => { if (zoek) t?.click(); } })) }
+    cls: '.gr-ren', laad: (zoek) => import('./grapren.js?v=1.0.102').then(m => m.ren(grapX(), { zoek: zoek || (() => renZie('#settingsBtn') || renZie('[data-grap="ren"] .intro-acts button')), muis: RENM, raak: (t) => { if (zoek) t?.click(); } })) }
 };
 /* de wegspringende knop: met de muis zodra je er even op blijft (dan wil je klikken), op een telefoon bij het tikken zelf. Met het toetsenbord werkt alles gewoon */
 const RENM = { x: 0, y: 0, kan: false }, renZie = (q) => [...document.querySelectorAll(q)].find(t => t.offsetWidth) || null;
@@ -6990,7 +6990,7 @@ async function duckPret() {
   if (!PRET) {
     if (pretBezig) return; pretBezig = true;
     try {
-      const m = await import('./eendpret.js?v=1.0.107');
+      const m = await import('./eendpret.js?v=1.0.108');
       PRET = m.maakPret({ h, S, toast, geluid: duckSound, api: (p, b) => (BACKEND === 'pocketbase' ? pbCall(p, b) : Promise.reject(new Error('geen'))), naam: nameOf, gezicht: (uid, n) => avatar(uid, n, 26, true, true), open: (...a) => openDialog(...a), sluit: () => closeDialog(),
         luister: (cb) => onSnapshot(query(collection(db, 'kwaks'), where('toUid', '==', S.me.uid)), (sn) => cb(sn.docs.map((d) => ({ id: d.id, ...d.data() }))), () => {}),
         spellen: (veld, cb) => onSnapshot(query(collection(db, 'duckGames'), where(veld, '==', S.me.uid)), (sn) => cb(sn.docs.map((d) => ({ id: d.id, ...d.data() }))), () => {}), online: (uid) => presState(uid) === 'online', nu: () => Date.now() - SKEW.v,
@@ -7210,7 +7210,9 @@ const pushReady = () => !!VAPID_KEY;
    dus zonder dit bleef de app steeds dezelfde dode code doorgeven. Weggehaald door de server (die wist dode codes) = ook opnieuw. */
 async function pushRegister(opnieuw = false) {
   const reg = await navigator.serviceWorker.ready, msg = getMessaging(fbApp);
-  const haal = () => getToken(msg, { vapidKey: VAPID_KEY, serviceWorkerRegistration: reg });
+  // de pushdienst zegt ja maar Notification.permission niet: Firebase zou dan opnieuw om toestemming vragen en daar soms eeuwig op wachten
+  if (Notification.permission !== 'granted' && (await pushPerm()) === 'granted') try { Object.defineProperty(Notification, 'permission', { configurable: true, get: () => 'granted' }); } catch {}
+  const haal = () => metTijd(getToken(msg, { vapidKey: VAPID_KEY, serviceWorkerRegistration: reg }), 30000, () => _t('Geen pushtoken ontvangen.'));
   let token = await haal(), had = ''; try { had = localStorage.getItem(PUSH_FLAG) || ''; } catch {}
   if (token && Notification.permission === 'granted' && (opnieuw || (token === had && await getDoc(doc(db, 'pushTokens', token)).then((d) => !d.exists(), () => false)))) {
     try { await deleteDoc(doc(db, 'pushTokens', token)); } catch {}
@@ -7224,13 +7226,22 @@ async function pushRegister(opnieuw = false) {
   try { localStorage.setItem(PUSH_FLAG, token); } catch {}
   return token;
 }
+/* Geïnstalleerd met Samsung Internet: op nieuwere Samsungs blokkeert die browser de meldingen van zo'n app, ook als ze bij de telefoon aan staan, en de vraag om
+   toestemming krijgt nooit antwoord (github.com/SamsungInternet/support/issues/123). Vanuit de app is dat niet te herstellen; met Chrome geïnstalleerd speelt het niet. */
+const isSB = () => /SamsungBrowser/i.test(navigator.userAgent), sbApp = () => isSB() && isStandalone();
+const SB_T = () => _t('Je hebt Infinitum geïnstalleerd met Samsung Internet. Daar blijven meldingen vaak geblokkeerd, ook als ze op je telefoon aan staan. Installeer Infinitum met Chrome.');
+const naarChrome = () => { location.href = 'intent://' + location.host + '/web#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=' + encodeURIComponent('https://play.google.com/store/apps/details?id=com.android.chrome') + ';end'; };
+const chromeKnop = () => h('button', { class: 'glow sm', type: 'button', text: _t('Openen in Chrome'), onclick: naarChrome });
+const metTijd = (p, ms, fout) => { let t; return Promise.race([p, new Promise((_, nee) => { t = setTimeout(() => nee(new Error(fout())), ms); })]).finally(() => clearTimeout(t)); };
 async function pushEnable() {
   if (!pushReady()) throw new Error(_t('Pushmeldingen zijn nog niet ingesteld (VAPID-sleutel ontbreekt in js/firebase.js).'));
   if (!(await pushSupported())) throw new Error(isIOS() && !isStandalone()
     ? _t('Op iPhone/iPad werken pushmeldingen alleen als je Infinitum eerst op je beginscherm zet (Deel → Zet op beginscherm).')
     : _t('Deze browser ondersteunt geen pushmeldingen.'));
-  const perm = await Notification.requestPermission();
-  if (perm !== 'granted') throw new Error(_t('Toestemming geweigerd. Sta meldingen toe in de instellingen van je browser of telefoon.'));
+  const geen = () => sbApp() ? SB_T() : _t('Je telefoon gaf geen antwoord op de vraag om toestemming. Sluit Infinitum helemaal af en probeer het opnieuw.');
+  let perm = await metTijd(Notification.requestPermission(), sbApp() ? 12000 : 60000, geen);
+  if (perm !== 'granted') perm = await pushPerm();
+  if (perm !== 'granted') throw new Error(sbApp() ? SB_T() : _t('Toestemming geweigerd. Sta meldingen toe in de instellingen van je browser of telefoon.'));
   await pushRegister();
   CFG.notif.desktop = true; saveSet();
 }
@@ -7285,6 +7296,7 @@ async function pushKwijt() {
     if (Date.now() - (+localStorage.getItem('infinitum-push-vraag') || 0) < 864e5) return;
     localStorage.setItem('infinitum-push-vraag', String(Date.now()));
     const naar = () => { goPage('settings'); setTimeout(() => goSection('meldingen'), 60); };
+    if (sbApp()) { MELD.kaart({ sleutel: 'push-uit', kop: _t('Je krijgt geen meldingen meer'), tekst: SB_T(), open: naar, knoppen: [{ t: _t('Openen in Chrome'), hoofd: true, run: naarChrome }] }); return; }
     MELD.kaart({ sleutel: 'push-uit', kop: _t('Je krijgt geen meldingen meer'), tekst: _t('Je telefoon heeft de toestemming voor meldingen weggehaald.'), open: naar,
       knoppen: [{ t: _t('Weer aanzetten'), hoofd: true, run: async () => { try { await pushEnable(); toast(_t('Pushmeldingen staan aan op dit toestel.')); } catch (e) { toast(e?.message || _t('Er ging iets mis.')); naar(); } } }] });
   } catch {}
@@ -7342,6 +7354,9 @@ function appItem(item) {
   if (isStandalone()) {
     tx.append(h('b', { text: _t('Infinitum is geïnstalleerd') }), h('small', { text: _t('Je gebruikt Infinitum als app op dit toestel.') }));
     box.append(tx);
+  } else if (isSB()) {   // met Samsung Internet geïnstalleerd komen meldingen vaak niet binnen (zie SB_T)
+    tx.append(h('b', { text: _t('Installeer Infinitum als app') }), h('small', { text: _t('Doe dit met Chrome. Met Samsung Internet geïnstalleerd krijg je vaak geen meldingen.') }), vidBtn());
+    box.append(tx, chromeKnop());
   } else if (INST.ev) {
     tx.append(h('b', { text: _t('Installeer Infinitum als app') }), h('small', { text: _t('Eigen icoon op je beginscherm, schermvullend en met pushmeldingen.') }), vidBtn());
     box.append(tx, h('button', { class: 'glow sm', type: 'button', text: _t('Installeren'), onclick: async () => {
@@ -7367,8 +7382,16 @@ function pushItem(item, permNote) {
   const note = h('p', { class: 'perm-note' });
   const on = !!localStorage.getItem(PUSH_FLAG) && 'Notification' in window && Notification.permission === 'granted';
   cb.checked = on;
+  const sb = h('div', { class: 'push-sb', hidden: true });
+  const sbToon = () => {
+    if (!sb.hidden) return;
+    sb.append(h('p', { class: 'perm-note', text: SB_T() }), h('ol', { class: 'app-steps' }, h('li', { text: _t('Tik op "Openen in Chrome" en log in.') }),
+      h('li', { text: _t('Tik in Chrome op ⋮ en daarna op "App installeren" of "Toevoegen aan startscherm".') }), h('li', { text: _t('Open de nieuwe app, zet pushmeldingen aan en verwijder de oude app.') })), chromeKnop());
+    sb.hidden = false; if (tip) tip.hidden = true;
+  };
   // pb275: de echte stand ophalen (abonnering + toestemming); staat hij aan maar ontbrak het vlaggetje, dan meteen weer koppelen
   pushIsOn().then((real) => { if (PUSH.busy || !cb.isConnected) return; cb.checked = real; if (real && !localStorage.getItem(PUSH_FLAG)) pushRefresh();
+    if (!real && sbApp()) { pushPerm().then((p) => { if (p === 'denied' || localStorage.getItem(PUSH_FLAG)) sbToon(); }); return; }
     if (!real && localStorage.getItem(PUSH_FLAG) && !note.textContent) note.textContent = _t('Je telefoon heeft de toestemming voor meldingen weggehaald.') + ' ' + _t('Zet de schakelaar weer aan.'); });
   if (!pushReady()) note.textContent = _t('Nog niet ingesteld: de beheerder moet eerst de VAPID-sleutel in js/firebase.js plakken (zie README).');
   else if (isIOS() && !isStandalone()) note.textContent = _t('Op iPhone/iPad werken pushmeldingen alleen nadat je Infinitum op je beginscherm hebt gezet (zie App, onderaan de instellingen).');
@@ -7378,14 +7401,18 @@ function pushItem(item, permNote) {
     try {
       if (cb.checked) { await pushEnable(); note.textContent = _t('Pushmeldingen staan aan op dit toestel.'); }
       else { await pushDisable(); note.textContent = _t('Pushmeldingen staan uit op dit toestel.'); }
-    } catch (e) { cb.checked = !cb.checked; note.textContent = e?.message || _t('Er ging iets mis.'); }
+    } catch (e) { cb.checked = !cb.checked; if (sbApp() && !cb.checked) { note.textContent = ''; sbToon(); } else note.textContent = e?.message || _t('Er ging iets mis.'); }
     finally { PUSH.busy = false; cb.disabled = false; }
   });
   const row = h('label', { class: 'tog' }, h('span', { class: 'tog-text' }, h('b', { text: _t('Pushmeldingen op dit toestel') }), small), cb, h('i'));
   const test = h('button', { class: 'ghost sm', type: 'button', text: _t('Testpush via de server sturen'), onclick: async () => {
     if (!PUSH_URL) { note.textContent = _t('De pushserver is nog niet ingesteld: de beheerder moet PUSH_URL in js/firebase.js invullen.'); return; }
     note.textContent = _t('Bezig…');
-    if ((await pushPerm()) !== 'granted') { cb.checked = false; note.textContent = _t('Je telefoon geeft Infinitum nu geen toestemming voor meldingen. Zet meldingen aan bij de instellingen van je telefoon (Apps → Infinitum of je browser → Meldingen) en zet daarna de schakelaar hierboven aan.'); return; }
+    if ((await pushPerm()) === 'default' && !sbApp()) {   // nog geen antwoord gegeven: dan nu gewoon vragen, in plaats van je naar de telefooninstellingen te sturen
+      if (PUSH.busy) return; PUSH.busy = true;
+      try { await pushEnable(); cb.checked = true; note.textContent = _t('Bezig…'); } catch (e) { cb.checked = false; note.textContent = e?.message || _t('Er ging iets mis.'); return; } finally { PUSH.busy = false; }
+    }
+    if ((await pushPerm()) !== 'granted') { cb.checked = false; if (sbApp()) { note.textContent = ''; sbToon(); return; } note.textContent = _t('Je telefoon geeft Infinitum nu geen toestemming voor meldingen. Zet meldingen aan bij de instellingen van je telefoon (Apps → Infinitum of je browser → Meldingen) en zet daarna de schakelaar hierboven aan.'); return; }
     if (!(await pushIsOn())) { note.textContent = _t('Zet eerst pushmeldingen aan.'); return; }
     // pb275: eerst (opnieuw) koppelen, zodat de server het actuele token van dit toestel heeft
     try { await pushRegister(); cb.checked = true; } catch (e) { note.textContent = _t('Dit toestel kon niet gekoppeld worden: {0}', (e?.message || _t('onbekende fout'))); return; }
@@ -7416,7 +7443,7 @@ function pushItem(item, permNote) {
     h('li', { text: _t('Instellingen → Apps → Infinitum → Batterij: kies "Onbeperkt". Doe hetzelfde bij {0}, want die ontvangt je meldingen.', browserNaam()) }),
     h('li', { text: _t('Zet bij allebei op dezelfde pagina uit dat de app stopt als je hem een tijd niet gebruikt.') }),
     h('li', { text: _t('Instellingen → Batterij → Limieten achtergrondgebruik: zet allebei bij de apps die nooit in slaapstand gaan.') }))); });
-  return item('push meldingen notificaties telefoon achtergrond app test samsung batterij', false, row, note, test, tip);
+  return item('push meldingen notificaties telefoon achtergrond app test samsung batterij', false, row, note, sb, test, tip);
 }
 
 /* --- achtergronden: popup met meer, upgrade-vraag en eigen upload --- */
@@ -9297,7 +9324,7 @@ const MVAK = { id: '', mod: null };
 function meldVak() {   // rechts op de pagina Meldingen: de melding die je aanklikte, of wat er op je wacht (js/meldvak.js)
   const el = $('#ntVak'); if (!el || !ntBreed()) return; if (MVAK.id && !INBOX.list.some((n) => n.id === MVAK.id)) MVAK.id = '';
   if (MVAK.mod) { MVAK.mod.teken(el, INBOX.list.find((n) => n.id === MVAK.id)); return; }
-  import('./meldvak.js?v=1.0.51').then((m) => { MVAK.mod ||= m.createMeldVak({
+  import('./meldvak.js?v=1.0.52').then((m) => { MVAK.mod ||= m.createMeldVak({
     h, I, avatar: (u, n, s) => avatar(u, n, s, true), incoming, otherId, otherName, loadProfiles, accept: async (f) => { try { await acceptFriend(f, otherName(f)); } catch (e) { toast(fbErr(e)); } }, weiger: async (f) => { try { await deleteDoc(doc(db, 'friendships', f.id)); } catch (e) { toast(fbErr(e)); } },
     chats: () => accepted().map((f) => ({ id: f.id, uid: otherId(f), naam: otherName(f), n: unreadOf(f.id), tekst: lockHidesNotif(f.id) ? _t('Nieuw bericht') : stdText(S.meta[f.id]?.lastText || '') })).filter((x) => x.n > 0), naarChat: (id) => applyOpen('dm:' + id), prijzen: () => (sparksVisible() ? ssnNow()?.ready || 0 : 0), naarSeason: () => { NAV.sparks = 'season'; setTab('sparks'); }, FEED, naarFeed: () => setTab('feed'),
     titel: (n) => _x(n.title) || _t('Melding'), tekst: (n) => (n.type === 'feed' && (n.byName || /^feed:[bp]:/.test(n.open || '')) ? FEED.meldT(n.open, n.text) : _x(n.text)), van: ntAfz, mens: (n) => ntVan(n), icoon: (n) => (n.type === 'feed' ? FEED.icoon(n.open) : NT_ICON[n.type] || I.bell), tijd: (n) => { const d = n.createdAt?.toDate?.() || new Date(); return dayLabel(d) + ' ' + tf.format(d); },
@@ -12958,7 +12985,7 @@ const CR_SLOTS = { profile_theme: [['art', 'pt'], ['art2', 'ban']], site_theme: 
 let STU = null;
 // v2.2.2: js/studio.js (~140 kB) laadt pas als je Sparks -> Maken opent; buildCreate wacht daarop, en alles wat studio() gebruikt zit daarachter
 let STU_P = null;
-const studioLoad = () => STU_P || (STU_P = import('./studio.js?v=2.2.122')
+const studioLoad = () => STU_P || (STU_P = import('./studio.js?v=2.2.123')
   .then(m => (STU = m.createStudio({ h, toast, ANIM: ART_ANIM, ANIM_T: ART_ANIM_T })))
   .catch(e => { STU_P = null; throw e; }));
 const studio = () => { if (!STU) throw new Error(_t('De tekenstudio is nog niet geladen.')); return STU; };
@@ -13065,11 +13092,11 @@ async function draftCloudList() {
 }
 /* v2.2.278: hoe de pagina eruitziet staat in js/maken.js; hier alleen het laden en de concepten */
 let MAKEN = null, MAKEN_P = null;
-const makenLoad = () => MAKEN_P || (MAKEN_P = import('./maken.js?v=1.0.90').then(m => { MAKEN = m.createMaken({ h, I, CR, S, toast, pbCall, openDialog, closeDialog, setView, crCat, crArt, crData, crFrom, crStudio, crAct, shopPrice, spaSparks, nlNum, rarTag, tierTag, fxTry, FX_PREVIEW, SHOP_CATS, DRAFT_MAX, draftDel, draftOpen, draftCopy, draftFromCloud, samen: () => SAM }); }, (e) => { MAKEN_P = null; throw e; }));
+const makenLoad = () => MAKEN_P || (MAKEN_P = import('./maken.js?v=1.0.91').then(m => { MAKEN = m.createMaken({ h, I, CR, S, toast, pbCall, openDialog, closeDialog, setView, crCat, crArt, crData, crFrom, crStudio, crAct, shopPrice, spaSparks, nlNum, rarTag, tierTag, fxTry, FX_PREVIEW, SHOP_CATS, DRAFT_MAX, draftDel, draftOpen, draftCopy, draftFromCloud, samen: () => SAM }); }, (e) => { MAKEN_P = null; throw e; }));
 /* v2.2.307: samen ontwerpen (js/samen.js, server pb352). CR.samen = de gedeelde ontwerpen en uitnodigingen; { off: true } = de server kan het nog niet, dan zie je er niets van */
 let SAM = null, SAM_P = null;
 const samWaar = (cat, at) => { const [k, id] = String(at || '').split(':'), s = crSlots(cat).find(x => x[0] === k)?.[1]; return k === '*' ? (id && EL_DEF[cat].some(d => d[0] === id) ? _t('Opmaken: {0}', EL_DEF[cat].find(d => d[0] === id)[1]) : _t('Is aan het opmaken')) : s ? _t('Tekent op: {0}', ART_SLOT[s].t) : _t('Is nu bezig'); };
-const samLoad = () => SAM_P || (SAM_P = import('./samen.js?v=1.0.72').then(m => { SAM = m.createSamen({ h, I, CR, S, toast, soft: crToastSoft, pbCall, studio, avatar, accepted, otherId, otherName, crCat, crFrom, crData, crSlots, elClean, ANIM: ART_ANIM, ART_URL, waar: samWaar }); }, (e) => { SAM_P = null; throw e; }));
+const samLoad = () => SAM_P || (SAM_P = import('./samen.js?v=1.0.73').then(m => { SAM = m.createSamen({ h, I, CR, S, toast, soft: crToastSoft, pbCall, studio, avatar, accepted, otherId, otherName, crCat, crFrom, crData, crSlots, elClean, ANIM: ART_ANIM, ART_URL, waar: samWaar }); }, (e) => { SAM_P = null; throw e; }));
 // een concept kopiëren (in deze browser; de kopie staat pas in je account als je hem opent)
 async function draftCopy(dr, name) {
   await draftTx('readwrite', s => s.put({ ...dr, uid: S.me.uid, id: 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: Date.now(), cloud: '', name }));
@@ -13222,7 +13249,7 @@ const MAKER_A = () => ({
     TPL_DIR, crcHsv, crcClose, crcOpen, crToastSoft, aiLog,
   vulIn, get CR_ANON() { return CR_ANON; }, set CR_ANON(v) { CR_ANON = v; }, get SAM() { return SAM; }, get AIART_P() { return AIART_P; }, set AIART_P(v) { AIART_P = v; }, get FOTO_P() { return FOTO_P; }, set FOTO_P(v) { FOTO_P = v; }, get AITPL_P() { return AITPL_P; }, set AITPL_P(v) { AITPL_P = v; }, get TPLMINI_P() { return TPLMINI_P; }, set TPLMINI_P(v) { TPLMINI_P = v; }, get CRC_POP() { return CRC_POP; }, get CR_EL_MORE() { return CR_EL_MORE; }, set CR_EL_MORE(v) { CR_EL_MORE = v; }, get CRM() { return CRM; }, set CRM(v) { CRM = v; }, get CR_EMO() { return CR_EMO; }, set CR_EMO(v) { CR_EMO = v; }, get CRT() { return CRT; }, set CRT(v) { CRT = v; }
 });
-async function crStudio(...a) { const m = await lui('sparksmaker.js?v=1.0.53', () => import('./sparksmaker.js?v=1.0.53'), MAKER_A); return m ? m.crStudio(...a) : undefined; }
+async function crStudio(...a) { const m = await lui('sparksmaker.js?v=1.0.54', () => import('./sparksmaker.js?v=1.0.54'), MAKER_A); return m ? m.crStudio(...a) : undefined; }
 // pb336: voorwaarden, duimpjes en het overzicht van de AI-ontwerper (js/ailog.js)
 let AILOG = null; const aiLog = () => (AILOG ||= createAiLog({ h, toast, pbCall, openDialog: (...a) => { openDialog(...a); return dlg; }, closeDialog, dayLabel, shopCat, uid: () => S.me?.uid || '' }));
 
@@ -13557,7 +13584,7 @@ async function chatFilesLoad(col) {
 // zoeken in een gesprek (driepuntjesmenu); het venster staat in js/chatzoek.js en wordt pas geladen als je het opent
 async function openChatZoek(type, id, cid, waar) {
   try {
-    const { chatZoek } = await import('./chatzoek.js?v=1.0.51');
+    const { chatZoek } = await import('./chatzoek.js?v=1.0.52');
     chatZoek({ h, I, avatar: (u, n, s) => avatar(u, n, s, true), openDialog, closeDialog, klas: (...k) => dlg.classList.add(...k), naam: (m) => (m.uid === S.me.uid ? _t('Jij') : PROF[m.uid]?.username || m.name || _t('Onbekend')), profielen: loadProfiles, blok: isBlocked, naar: (m) => setTimeout(() => jumpTo(m.id), 60), fout: fbErr, api: (path) => globalThis.__infPB.api('GET', path) }, { soort: type, id, cid: cid || GENERAL, waar });
   } catch (e) { toast(_t('Het zoekvenster laden is niet gelukt. Probeer het nog eens.')); }
 }
