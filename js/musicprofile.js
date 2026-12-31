@@ -1,4 +1,4 @@
-import { _t, _ta, _df } from './i18n.js?v=1.0.120';
+import { _t, _ta, _df } from './i18n.js?v=1.0.121';
 /* pb222: muziekprofiel (v1.1.0: grote zijbalk, elk onderdeel een eigen pagina, overzicht met klikbare blokken). Klik op iemands muziekkaartje (of Muziek-badge -> Meer) en je ziet:
    - wat die persoon nu luistert, met de songtekst van LRCLIB (lrclib.net): woord voor woord als dat kan, anders per regel, anders gewone tekst;
      instrumentaal of geen tekst staat er gewoon bij. Loopt mee met de positie als de bron die doorgeeft (desktopapp/extensie).
@@ -7,8 +7,8 @@ import { _t, _ta, _df } from './i18n.js?v=1.0.120';
    Wie de statistieken ziet bepaal je in Instellingen -> Privacy -> Muziekprofiel. Songteksten haalt je eigen browser op bij LRCLIB (alleen titel, artiest, album en duur). */
 
 import { zp, zvw, zvh, zrect } from './zoom.js?v=1.2.21';
-import { zetWachter } from './pip.js?v=2.4.108';
-import { zeker } from './zeker.js?v=1.0.48';   // pb241: GUI-schaal (slepen van de venstertjes)
+import { zetWachter } from './pip.js?v=2.4.109';
+import { zeker } from './zeker.js?v=1.0.49';   // pb241: GUI-schaal (slepen van de venstertjes)
 
 const LRC = 'https://lrclib.net/api/';
 const PERIODS = [_ta(['7d', '7 dagen'], 1), _ta(['4w', '4 weken'], 1), _ta(['12m', '12 maanden'], 1), _ta(['all', 'Altijd'], 1)];

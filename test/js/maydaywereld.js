@@ -1,5 +1,5 @@
 /* Mayday Madness: alles in de wereld om het vliegtuig heen, met inkt: huizen, bomen, wolken, de verte per bestemming, en wat je in de lucht tegenkomt. Eigen tekeningen. */
-import { los } from './maydayvlucht.js?v=1.0.0';
+import { los } from './maydayvlucht.js?v=1.0.1';
 import { INK, RO, CR, BL, GE, GR, OR, PA, TE, HOUT, WIT, RUIT, STAAL, ROZE, don, meng, S, lijnS, ell, boog, blok, draai, zacht, zet } from './maydayinkt.js?v=1.0.0';
 const TAU = Math.PI * 2; export const H = (a, b, c) => los(a | 0, b | 0, c | 0);
 /* elke streek zijn eigen lucht (l, met twee ringen om de zon) en zijn eigen land */
@@ -11,12 +11,21 @@ export const TH = {
   woestijn: { l: '#ea9450', r1: '#f3b06c', r2: '#f9d08f', gr: '#e2ab5e', veld: ['#e2ab5e', '#e9bd76', '#d8964a', '#ecc98a', '#cf8a48'], ver: ['#c9623a', '#a0442c', 0, 1], ding: ['cactus', 'cactus', 'rots'] },
   sneeuw: { l: '#b3d0d4', r1: '#d2e2de', r2: '#f8ecd0', gr: '#eceee4', veld: ['#eceee4', '#dfe6e2', '#f6f1e2', '#cfdedf'], ver: ['#7fa3b4', '#5f8598', 1], ding: ['den', 'den', 'huis', 'den'] }
 };
-export const GRK = (s) => ({ water: '#2f6480', strand: '#ecd08f', zand: '#e2ab5e', sneeuw: '#eceee4', ijsmeer: '#bfe0db', stad: '#9a9c9f', berg: s.th === 'woestijn' ? '#c9623a' : s.th === 'sneeuw' ? '#7fa3b4' : '#5e97a0' }[s.k] || (TH[s.th] || TH.polder).gr);
+export const GRK = (s) => ({ water: '#2f6480', strand: '#ecd08f', zand: '#e2ab5e', sneeuw: '#eceee4', ijsmeer: '#bfe0db', stad: '#9a9c9f', plateau: s.rots ? '#8d97a5' : '#eceee4', berg: s.th === 'woestijn' ? '#c9623a' : s.th === 'sneeuw' ? '#7fa3b4' : '#5e97a0' }[s.k] || (TH[s.th] || TH.polder).gr);
 /* ---------- wat er staat; (0, 0) = de grond, de maat staat bij D ---------- */
 const v = (D, g, k, sch, b) => D.vorm(g, k, b, sch), DAK = [RO, BL, OR];
 const huis = (D, x, s, dak) => { v(D, blok(x - .4 * s, -.5 * s, .8 * s, .5 * s, 0), CR, [-.12 * s, 0]); v(D, zacht([[x - .52 * s, -.48 * s], [x - .3 * s, -.95 * s], [x + .3 * s, -.95 * s], [x + .52 * s, -.48 * s]], 3), dak, [-.1 * s, -.06 * s]); D.vlak(blok(x - .08 * s, -.3 * s, .18 * s, .3 * s, 0), INK, 1, false); };
 const palm = (D, x) => { D.buis(lijnS([[x, 0], [x + 7, -50], [x + 20, -96]]), 8, HOUT); for (const a of [-2.75, -2.1, -1.1, -.35, .35]) D.buis(lijnS([[x + 20, -96], [x + 20 + Math.cos(a) * 27, -98 + Math.sin(a) * 24], [x + 20 + Math.cos(a) * 46, -84 + Math.sin(a) * 18]]), 7, GR); };
 const SP = {
+  vlot: [[-60, -26, 120, 44], 4, (D) => { v(D, blok(-52, -10, 104, 20, 9), OR, [0, -6]); for (const x of [-26, 0, 26]) D.lijn([[x, -10], [x, 8]], 2.6); D.lijn([[46, -10], [46, -24]], 3); }],
+  dak: [[-100, -100, 200, 112], 5, (D) => { v(D, blok(-62, -46, 124, 54, 0), CR, [-14, 0]); v(D, blok(-38, -34, 22, 24, 2), RUIT, null); v(D, blok(14, -34, 22, 24, 2), RUIT, null); v(D, zacht([[-88, -42], [-54, -92], [54, -92], [88, -42]], 4), RO, [-10, -6]); for (const y of [-58, -74]) D.lijn([[-70, y], [70, y]], 2.6, don(RO)); }],
+  tent: [[-80, -96, 170, 102], 5, (D) => { D.lijn([[60, 0], [60, -88]], 5); v(D, [[60, -88], [88, -78], [60, -66]], RO, null, 4); v(D, zacht([[-66, 0], [-14, -72], [38, 0]], 4), OR, [-16, 0]); v(D, zacht([[-24, 0], [-14, -50], [2, 0]], 3), INK, null); }],
+  kruis: [[-90, -20, 180, 34], 5, (D) => { v(D, ell(0, -2, 80, 13), CR, null); for (const s of [-1, 1]) D.buis([[-44, -2 - s * 8], [44, -2 + s * 8]], 8, RO, 3); }],
+  boei: [[-22, -56, 44, 66], 4, (D) => { D.lijn([[0, -30], [0, -46]], 4); v(D, ell(0, -48, 6), GE, null); v(D, zacht([[-15, 4], [-8, -32], [8, -32], [15, 4]], 3), RO, [-6, 0]); D.vlak([[-11, -10], [11, -10], [9, -20], [-9, -20]], CR, 1, false); }],
+  vuurtoren: [[-46, -236, 92, 244], 5, (D) => { v(D, zacht([[-30, 0], [-19, -170], [19, -170], [30, 0]], 3), CR, [-14, 0]); for (const [a, b] of [[-26, -52], [-104, -132]]) { const f = (y) => 30 - (-y) / 170 * 11, g = [[-f(a), a], [f(a), a], [f(b), b], [-f(b), b]]; D.vlak(g, RO); D.rand(g, 3); } v(D, blok(-26, -180, 52, 12, 3), TE, null); v(D, blok(-14, -208, 28, 28, 2), '#f6cb5c', null); v(D, zacht([[-22, -206], [0, -230], [22, -206]], 3), RO, null); }],
+  boot2: [[-76, -62, 152, 80], 6, (D) => { v(D, zacht([[-22, -18], [-16, -46], [22, -46], [28, -18]], 4), CR, [-6, 0]); v(D, blok(-8, -40, 12, 12, 2), RUIT, null, 3); v(D, zacht([[-66, -20], [62, -20], [44, 12], [-50, 12]], 7), RO, [0, -10]); D.lijn([[-58, -8], [56, -8]], 4, CR); }],
+  rots2: [[-90, -80, 180, 86], 6, (D) => v(D, zacht([[-80, 0], [-52, -44], [-14, -40], [6, -70], [44, -58], [80, 0]], 8), '#aab2bd', [-18, -10])],
+  strik: [[-34, -34, 68, 68], 4, (D) => { v(D, blok(-26, -22, 52, 46, 5), HOUT, [-6, -5]); D.vlak(blok(-6, -21, 12, 44, 0), CR, 1, false); D.rand(blok(-26, -22, 52, 46, 5), 4); }],
   boom: [[-70, -150, 140, 158], 6, (D) => { D.lijn([[0, -46], [0, 0]], 9); v(D, ell(0, -86, 55, 60), '#3f7467', [-18, -11]); }], boom2: [[-70, -150, 140, 158], 6, (D) => { D.lijn([[0, -46], [0, 0]], 9); v(D, ell(0, -86, 55, 60), GR, [-18, -11]); }],
   den: [[-60, -152, 120, 158], 6, (D) => { D.lijn([[0, -30], [0, 0]], 9); v(D, zacht([[0, -146], [48, -20], [-48, -20]], 6), '#3f7467', [-16, 0]); }], denw: [[-60, -152, 120, 158], 6, (D) => { D.lijn([[0, -30], [0, 0]], 9); const g = zacht([[0, -146], [48, -20], [-48, -20]], 6); v(D, g, '#4f8a80', [-16, 0]); D.in(g, () => { const w = [[0, -150], [26, -84], [12, -92], [3, -76], [-9, -90], [-26, -78]]; D.vlak(w, WIT); D.rand(w, 4); }); D.rand(g); }],
   palm: [[-50, -140, 130, 146], 5, (D) => palm(D, 0)], huis: [[-64, -108, 128, 114], 6, (D) => huis(D, 0, 100, RO)], huis1: [[-64, -108, 128, 114], 6, (D) => huis(D, 0, 100, BL)], huis2: [[-64, -108, 128, 114], 6, (D) => huis(D, 0, 100, OR)],

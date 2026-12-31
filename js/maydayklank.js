@@ -1,6 +1,6 @@
 /* Mayday Madness: geluid. Alles wordt gemaakt met Web Audio (het volume komt uit js/tagklank.js, de instrumenten uit js/maydaymuziek.js); de motor, de wind en de regen lopen door zolang je vliegt. */
-import { maak, volume } from './tagklank.js?v=1.0.24';
-import { band, muziek } from './maydaymuziek.js?v=1.0.4';
+import { maak, volume } from './tagklank.js?v=1.0.25';
+import { band, muziek } from './maydaymuziek.js?v=1.0.5';
 let B = null, laatst = {}; const T4 = [74, 78, 81, 86], hz = (m) => 440 * 2 ** ((m - 69) / 12);
 /* een stem door klinkers (twee formanten): voor de gezagvoerder, passagiers en dieren */
 function stem(t, d, f, naar, [a, b], v, o = {}) { const { env, osc, lp, keer } = B, g = env(t, v, .02, d, .025, .5), z = osc('sawtooth', f, t, t + d + .15); z.frequency.linearRampToValueAtTime(naar, t + d); if (o.tril) B.tril(z.detune, 60, o.tril, t, t + d + .15); for (const [q, w, u] of [[a, 1, o.a], [b, .6, o.b], [2700, .16]]) { const x = lp('bandpass', q, 6), k = keer(w); if (u) x.frequency.linearRampToValueAtTime(u, t + d); z.connect(x).connect(k).connect(g); } return g; }
@@ -29,12 +29,12 @@ T4.forEach((m, i) => { K['toon' + i] = (t) => B.I.vibra(t, m, .2, .85); });
 const RUST = { spuit: 90, wens: 400, alarm: 500, traag: 900, blij: 90, zoef: 300, kras: 60, veeg: 60, praat: 300 };
 export function klank(w, x) { const nu = performance.now(); if (!K[w] || nu - (laatst[w] || 0) < (RUST[w] || 30) || !volume('geluid') || document.hidden || !maak.aan()) return 0; laatst[w] = nu; try { B ||= band(maak.ac, maak.kn); return K[w](maak.ac.currentTime + .005, x) || 0; } catch { return 0; } }
 /* er gaat iets stuk of iets gekks gebeurt: elk probleem heeft een eigen geluid */
-const STUK = { motor: 'motor', brand: 'vuur', keuken: 'vuur', lek: 'sis', wiel: 'knars', stuur: 'knars', stroom: 'stroom', raam: 'glas', ijs: 'vries', lading: 'schuif', ziek: 'ziek', ruzie: 'ruzie', huisdier: 'miauw', geit: 'geit' }, BOTS = { vogels: 'kraai', ballon: 'plop', koe: 'koe', piano: 'piano', kip: 'kip', eend: 'kwak', kaas: 'plak' };
+const STUK = { motor: 'motor', brand: 'vuur', keuken: 'vuur', lek: 'sis', wiel: 'knars', stuur: 'knars', stroom: 'stroom', raam: 'glas', ijs: 'vries', lading: 'schuif', ziek: 'ziek', ruzie: 'ruzie', huisdier: 'miauw', geit: 'geit', stiekem: 'gek' }, BOTS = { vogels: 'kraai', ballon: 'plop', koe: 'koe', piano: 'piano', kip: 'kip', eend: 'kwak', kaas: 'plak' };
 export const stuk = (k) => { klank('alarm'); if (STUK[k]) setTimeout(() => klank(STUK[k]), 330); }, bots = (k) => { if (!['eend', 'kaas'].includes(k)) klank('klap'); if (BOTS[k]) setTimeout(() => klank(BOTS[k]), 90); };
 /* de gezagvoerder zegt iets onverstaanbaars, de muziek gaat even zachter */
 export const roepOm = (w) => { klank('ding'); muziek.duik(3.6); setTimeout(() => klank('omroep', w), 900); };
 /* het doorlopende geluid tijdens het vliegen: elk soort vliegtuig heeft een eigen motor */
-const MOT = { neus: { o: ['sawtooth', 'triangle'], a: 44, b: 40, k: 1.5, f: 330, puf: .5, fl: 0, v: 1 }, prop: { o: ['sawtooth', 'sawtooth'], a: 58, b: 46, k: 1.012, f: 380, puf: .28, fl: 0, v: .75 }, staart: { o: ['triangle', 'sine'], a: 96, b: 80, k: 6.02, f: 1500, puf: 0, fl: .05, v: .55 }, jet: { o: ['triangle', 'sine'], a: 62, b: 54, k: 8.01, f: 1100, puf: 0, fl: .07, v: .6 } };
+const MOT = { neus: { o: ['sawtooth', 'triangle'], a: 44, b: 40, k: 1.5, f: 330, puf: .5, fl: 0, v: 1 }, heli: { o: ['sawtooth', 'triangle'], a: 52, b: 26, k: 1.5, f: 300, puf: .85, fl: 0, v: .9 }, prop: { o: ['sawtooth', 'sawtooth'], a: 58, b: 46, k: 1.012, f: 380, puf: .28, fl: 0, v: .75 }, staart: { o: ['triangle', 'sine'], a: 96, b: 80, k: 6.02, f: 1500, puf: 0, fl: .05, v: .55 }, jet: { o: ['triangle', 'sine'], a: 62, b: 54, k: 8.01, f: 1100, puf: 0, fl: .07, v: .6 } };
 export class Motor {
   constructor() { this.d = null; }
   begin(soort) {
