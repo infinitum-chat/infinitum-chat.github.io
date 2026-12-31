@@ -1,5 +1,5 @@
-import { _t, _ta } from './i18n.js?v=1.0.119';
-import { zeker, vulIn } from './zeker.js?v=1.0.47';
+import { _t, _ta } from './i18n.js?v=1.0.120';
+import { zeker, vulIn } from './zeker.js?v=1.0.48';
 /* v2.0.0 pb125/pb126: de tekenstudio voor Sparks -> Maken (een soort Paint, op volledig scherm).
    Elk item in de editor kan een eigen tekening krijgen (zie ART_SLOT in app.js: de maat van het tekenvlak per plek).
 

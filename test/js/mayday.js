@@ -1,19 +1,19 @@
 /* Mayday Madness (/games/mayday): begin, hangar, vlucht kiezen, lobby en uitslag. Het vliegen zelf: js/maydayspeel.js. In de app staat dit in een vak op het tabblad Games, los geopend is het een eigen pagina.
    Met een account staat je spaarpot op de server (pb412), zonder account alleen op dit apparaat. */
-import { _t } from './i18n.js?v=1.0.119';
-import { h, toast, venster, vraag, menu, seg, schuif, veld, ls, telOp, confetti } from './quizui.js?v=1.0.38';
-import { api, begin, brug, IK, Lijn } from './tagnet.js?v=1.0.22';
+import { _t } from './i18n.js?v=1.0.120';
+import { h, toast, venster, vraag, menu, seg, schuif, veld, ls, telOp, confetti } from './quizui.js?v=1.0.39';
+import { api, begin, brug, IK, Lijn } from './tagnet.js?v=1.0.23';
 import { VLIEG, vlieg, UP, UPMAX, upPrijs, DEEL, VOOR, PRIJS, MAXINV, VELD, STREEP, PREST, netP, koop, verwerk, dagScore, dagVan, dagO, lesO, startO, keus, open as openV } from './maydayregels.js?v=1.0.0';
 import { Wereld, uitslag, deelVan, EINDELOOS } from './maydayvlucht.js?v=1.0.0';
-import { Beeld, icS, plaatje, PLOEG } from './maydayteken.js?v=1.0.2';
+import { Beeld, icS, plaatje, PLOEG } from './maydayteken.js?v=1.0.3';
 import { VERF, prent, hoofd, piloot, uiterlijk as mens } from './maydayprent.js?v=1.0.1';
 import { RO, CR, GE, WIT, BL, TE, blok, zet, kaders, korrel } from './maydayinkt.js?v=1.0.0';
-import { Vlucht, sterEl } from './maydayspeel.js?v=1.0.6';
-import { VN, VU, UN, DN, VE, MO, MU, PR, RG, CRW } from './maydaytekst.js?v=1.0.6';
-import { klank } from './maydayklank.js?v=1.0.6';
-import { muziek } from './maydaymuziek.js?v=1.0.3';
+import { Vlucht, sterEl } from './maydayspeel.js?v=1.0.7';
+import { VN, VU, UN, DN, VE, MO, MU, PR, RG, CRW } from './maydaytekst.js?v=1.0.7';
+import { klank } from './maydayklank.js?v=1.0.7';
+import { muziek } from './maydaymuziek.js?v=1.0.4';
 import { tafereel, titel, beeldOk } from './maydaykaart.js?v=1.0.1';
-import { geluidRij } from './tagspeel.js?v=1.0.25';
+import { geluidRij } from './tagspeel.js?v=1.0.26';
 const wortel = document.getElementById('mayday'), SP = 'infinitum-mayday', OPT = 'infinitum-mayday-keus', NM = 'infinitum-tag-naam', ZK = 'infinitum-mayday-z'; let P = netP(null), scherm = '', potje = null, lijn = null, l = null, vl = '', start_ = false, lobbyEl = null, binnen = 0, dag = null;
 /* de kaders van knoppen en vakken, met inkt getekend (mayday.css gebruikt ze als --k-naam) */
 const beige = '#e0d2b2', groen = '#cfe0b4'; kaders({
@@ -35,7 +35,8 @@ function instel() {
   const kan = !lijn && (!IK.uid || IK.r?.reset), v = venster(_t('Instellingen'), [geluidRij(() => klank('goed')), kan ? h('div', { class: 'veld mm-reset' }, h('span', {}, h('b', { text: _t('Opnieuw beginnen') }), h('small', { text: _t('Wist alles wat je in Mayday Madness hebt.') })), knop(_t('Alles wissen'), async () => { v.dicht(); if (await vraag(_t('Alles wissen?'), _t('Je munten, vliegtuigen, spullen, sterren, logboek en prestaties gaan weg. Je begint weer helemaal opnieuw en kunt dit niet terugdraaien.'), _t('Alles wissen'))) await wis(); })) : null].filter(Boolean), [[_t('Klaar'), null, 'hoofd']]);
 }
 async function wis() { zetP(IK.uid ? (await api('reset')).p : null); ls.set(OPT, {}); dag = null; thuis(); toast(_t('Alles is gewist. Je begint opnieuw.')); }
-const leeg = () => { lobbyEl = null; scrollTo(0, 0); }, vol = (aan) => { brug?.vol?.(aan); if (brug) return; try { if (aan && matchMedia('(pointer: coarse)').matches && !matchMedia('(display-mode: standalone)').matches && !document.fullscreenElement) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).then(() => screen.orientation?.lock?.('landscape').catch(() => {}), () => {}); else if (!aan && document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch { /* kan hier niet */ } };
+const leeg = () => { lobbyEl = null; scrollTo(0, 0); }, /* tijdens een vlucht mag je je telefoon draaien zoals je wilt, ook als de app zelf rechtop blijft staan */
+  draaien = (aan) => { try { if (aan) screen.orientation?.lock?.('any')?.catch?.(() => {}); else screen.orientation?.unlock?.(); } catch { /* kan hier niet */ } }, vol = (aan) => { brug?.vol?.(aan); draaien(aan); if (brug) return; try { if (aan && matchMedia('(pointer: coarse)').matches && !matchMedia('(display-mode: standalone)').matches && !document.fullscreenElement) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).then(() => draaien(true), () => {}); else if (!aan && document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch { /* kan hier niet */ } };
 const zetP = (p) => { P = netP(p); if (!IK.uid) ls.set(SP, P); }, naam = () => IK.naam || ls.get(NM, '') || _t('Jij'), uiterlijk = () => ({ v: P.kies, k: P.v[P.kies].k, nm: P.v[P.kies].nm });
 async function doen(a) { if (IK.uid) zetP((await api('koop', a)).p); else { const p = netP(P); koop(p, a); zetP(p); } klank(a.wat === 'kies' || a.wat === 'verf' ? 'klik' : 'munt'); }
 const foto = (v, o = {}) => { const d = h('canvas', { class: 'mm-foto', 'aria-hidden': 'true' }), y = P.v[v]; const teken = () => plaatje(d, v, { k: y?.k || netP({ v: { [v]: {} } }).v[v].k, nm: y?.nm || '', ...o }); requestAnimationFrame(teken); document.fonts?.ready.then(() => d.isConnected && teken()); d.opnieuw = teken; return d; };
@@ -105,13 +106,15 @@ function keuzes(o, zet_) {
 }
 /* wat er aan boord is: de prentjes, bleek als je het niet hebt */
 const boord = (na) => { const N = DN(), li = h('div', { class: 'mm-br' }), vul = () => li.replaceChildren(...Object.keys({ ...DEEL, ...VOOR }).map((k) => h('i', { class: P.inv[k] ? '' : 'mis', title: N[k] + ': ' + (P.inv[k] || 0), html: icS(k, 1) }))); vul(); return h('div', { class: 'mm-boord' }, h('div', {}, h('b', { text: _t('Spullen aan boord') }), li), knop(_t('Kopen'), () => spullen(() => { vul(); na?.(); }), 'klein')); };
+/* alleen: ben je de piloot of de steward? De computer doet het andere */
+const ROL = 'infinitum-mayday-rol', mijnRol = () => (ls.get(ROL, 'pil') === 'stew' ? 'stew' : 'pil'), rolKeus = () => { const uit = h('small'), zet = (v) => { ls.set(ROL, v); uit.textContent = v === 'stew' ? _t('Robin vliegt. Jij loopt door het vliegtuig, helpt de passagiers en repareert.') : _t('Jij vliegt. Robin loopt door het vliegtuig, helpt de passagiers en repareert.'); }, s = seg([['pil', _t('Piloot')], ['stew', _t('Steward')]], mijnRol(), zet, _t('Wat wil je zijn?')); zet(mijnRol()); return h('div', { class: 'mm-rol' }, h('b', { text: _t('Wat wil je zijn?') }), s, uit); };
 const mijnKeus = () => keus(ls.get(OPT, {}), P);
-function kiezen() { leeg(); scherm = 'kiezen'; const o = mijnKeus(), geld = h('span', { class: 'mm-geld' }, munt(P.m)), [kaart, el] = keuzes(o, (x) => ls.set(OPT, x)); pagina('zee', kop(thuis, _t('Waarheen?'), sterren(), geld), h('main', { class: 'mm-kiezen' }, kaart, h('section', { class: 'mm-pap' }, el, boord(() => geld.replaceChildren(munt(P.m))), h('div', { class: 'mm-ga' }, h('span', {}, h('b', { text: P.v[P.kies].nm || VN()[P.kies] }), h('button', { class: 'mm-link', type: 'button', text: _t('Ander vliegtuig'), onclick: () => hangar(kiezen) })), knop(_t('Opstijgen'), () => vlieg1(o), 'hoofd groot'))))); }
+function kiezen() { leeg(); scherm = 'kiezen'; const o = mijnKeus(), geld = h('span', { class: 'mm-geld' }, munt(P.m)), [kaart, el] = keuzes(o, (x) => ls.set(OPT, x)); pagina('zee', kop(thuis, _t('Waarheen?'), sterren(), geld), h('main', { class: 'mm-kiezen' }, kaart, h('section', { class: 'mm-pap' }, rolKeus(), el, boord(() => geld.replaceChildren(munt(P.m))), h('div', { class: 'mm-ga' }, h('span', {}, h('b', { text: P.v[P.kies].nm || VN()[P.kies] }), h('button', { class: 'mm-link', type: 'button', text: _t('Ander vliegtuig'), onclick: () => hangar(kiezen) })), knop(_t('Opstijgen'), () => vlieg1(o), 'hoofd groot'))))); }
 
 /* ---------- alleen vliegen ---------- */
-function speel(o, id, nog) { leeg(); scherm = 'spel'; vol(true); muziek.speel('vlucht'); document.body.classList.add('speelt'); document.querySelectorAll('dialog[open]').forEach((d) => d.remove()); const klaar = (S) => { klaarPotje(); afloop(S, id, nog); }; potje = new Vlucht({ doos: wortel, ik: 'ik', lijn: null, l: () => ({ ps: [{ id: 'ik', n: naam(), v: '0' }], host: 'ik' }), o: () => o, uiterlijk: (S) => ({ k: S.o.k, nm: S.o.nm }), klaar, weg: (S) => { if (EINDELOOS(S.o) && S.land.length) klaar(S); else { klaarPotje(); thuis(); } } }); potje.begin(); window.focus(); }
-async function vlieg1(w) { let o, id = ''; if (IK.uid) { const r = await api('begin', { w }); o = r.o; id = r.id; } else o = startO(P, w, Math.floor(Math.random() * 1e9)); speel(o, id, () => vlieg1(w)); }
-async function vliegDag(o) { let id = ''; if (IK.uid) ({ id } = await api('begin', { dag: dagVan(Date.now()) })); speel(o, id, () => vliegDag(o)); }
+function speel(o, id, nog, rol) { leeg(); scherm = 'spel'; vol(true); muziek.speel('vlucht'); document.body.classList.add('speelt'); document.querySelectorAll('dialog[open]').forEach((d) => d.remove()); const klaar = (S) => { klaarPotje(); afloop(S, id, nog); }; potje = new Vlucht({ doos: wortel, ik: 'ik', lijn: null, rol, l: () => ({ ps: [{ id: 'ik', n: naam(), v: '0' }], host: 'ik' }), o: () => o, uiterlijk: (S) => ({ k: S.o.k, nm: S.o.nm }), klaar, weg: (S) => { if (EINDELOOS(S.o) && S.land.length) klaar(S); else { klaarPotje(); thuis(); } } }); potje.begin(); window.focus(); }
+async function vlieg1(w) { let o, id = ''; if (IK.uid) { const r = await api('begin', { w }); o = r.o; id = r.id; } else o = startO(P, w, Math.floor(Math.random() * 1e9)); speel(o, id, () => vlieg1(w), mijnRol()); }
+async function vliegDag(o) { let id = ''; if (IK.uid) ({ id } = await api('begin', { dag: dagVan(Date.now()) })); speel(o, id, () => vliegDag(o), 'pil'); }
 async function les() { let id = ''; if (IK.uid && IK.mag) ({ id } = await api('begin', { les: 1 })); speel(lesO(P), id, les); }
 const klaarPotje = () => { if (!potje) return; potje.stop(); potje = null; vol(false); document.body.classList.remove('speelt'); };
 
