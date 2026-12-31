@@ -2,10 +2,10 @@
    Dezelfde code als in de app (js/feed.js met gast: true), met hier alleen wat die van de app nodig heeft. Kijken kan altijd; alles wat je wilt doen
    opent het venster om een account te maken. Dat gebeurt op twee plekken: bij de knop zelf (GATE), en voor de zekerheid bij elke vraag aan de server die niet over lezen gaat.
      ?video   ?zoek   ?u=<profiel>   ?k=<onderwerp>   ?p=<post>   waar je bent, zodat de terugknop werkt en je een pagina kunt delen */
-import { _t, _x } from './i18n.js?v=1.0.116';
-import { createFeed } from './feed.js?v=1.0.72';
-import { geluidKnop } from './feedvid.js?v=1.0.62';
-import { ZOEK_IC } from './feedzoek.js?v=1.0.49';
+import { _t, _x } from './i18n.js?v=1.0.117';
+import { createFeed } from './feed.js?v=1.0.73';
+import { geluidKnop } from './feedvid.js?v=1.0.63';
+import { ZOEK_IC } from './feedzoek.js?v=1.0.50';
 import { zsrect } from './zoom.js?v=1.2.21';
 const PB = 'https://infinitum-db.tail15ab2e.ts.net';   // zelfde adres als in js/db.js
 const $ = (s, r = document) => r.querySelector(s);

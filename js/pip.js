@@ -1,11 +1,11 @@
-import { _t } from './i18n.js?v=1.0.116';
+import { _t } from './i18n.js?v=1.0.117';
 /* =====================  Pop-out venster (v0.23, v1.2.3, v1.2.3)  =====================
    Zet het gesprek (bellen: call.js, spraakkanalen: voice.js) in een los venster, in de grote weergave (zoals op de pagina).
    v1.2.3: alleen nog een gewoon venster (window.open), in de browser en in de desktopapp. Sleep je naar je 2e scherm,
    maximaliseren kan; het blijft niet vanzelf bovenaan. (Het "altijd bovenaan"-venster is weg.)
    Het venster hoort bij dezelfde pagina (zelfde herkomst): de app bouwt de inhoud gewoon zelf en zet die in het venster.
    De achtergrond van de app (afbeelding + wazig glas) komt mee. */
-import { NAAM } from './herlaad.js?v=1.0.14';
+import { NAAM } from './herlaad.js?v=1.0.15';
 import { watchDoc } from './fs-idle.js?v=2.4.2';
 export const BIG = { w: 960, h: 640 };
 
