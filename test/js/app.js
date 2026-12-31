@@ -14,7 +14,7 @@ import {
 
 import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.104';
 import { createVerhaal } from './verhaal.js?v=1.0.77';   // verhalen en de Streakr-score
-import { createSpel, SPEL_IC, quizLink, quizRest } from './speltab.js?v=1.0.41';   // pb377: Games (quiz)
+import { createSpel, SPEL_IC, quizLink, quizRest } from './speltab.js?v=1.0.42';   // pb377: Games (quiz)
 import { createFeed, FEED_IC } from './feed.js?v=1.0.73';   // pb364: de Feed
 import { createStreakr } from './streakr.js?v=2.3.130';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.78';
@@ -22,7 +22,7 @@ import { createLastfm } from './lastfm.js?v=2.4.149';
 import { createMusicProfile } from './musicprofile.js?v=1.3.109';   // pb222
 import { flits } from './flits.js?v=1.0.0';
 import { createStatus } from './status.js?v=1.0.16';   // pb402: je status als wolkje
-import { createGames, GAME_IC, playTime } from './games.js?v=1.0.113';   // pb306: wat je speelt
+import { createGames, GAME_IC, playTime } from './games.js?v=1.0.114';   // pb306: wat je speelt
 import { createJam, JAM_IC } from './jam.js?v=1.0.66';   // pb359: samen luisteren
 import { createPlayer } from './player.js?v=1.0.116';   // pb249: je muziekapp bedienen + afspeellijsten (testsite)
 import './fs-idle.js?v=2.4.2';
@@ -13681,7 +13681,7 @@ const ADM_SECS = [
   { id: 'sparks', title: 'Sparks', d: 'Zichtbaarheid, quests, events, shop en editor', ic: ADM_IC.spark, sub: 'Kies bovenaan een onderdeel. Alles is cosmetisch: Sparks geven geen voordeel in de app.' },
   { id: 'plans', title: 'Abonnementen', d: 'Plus en Prime met Sparks', ic: I.star, sub: 'Prijzen, acties, proefperiode, codes en lotingen voor Plus en Prime met Sparks. Wat iemand van een moderator kreeg, blijft altijd staan.' },
   { id: 'feed', title: 'Feed', d: 'Wie hem ziet en wat er na te kijken is', ic: FEED_IC, sub: 'Het tabblad waar mensen foto’s, video’s en tekst plaatsen en elkaar volgen. Je kiest hier wie de Feed ziet en bekijkt posts en reacties die gemeld of tegengehouden zijn.' },
-  { id: 'games', title: 'Games', d: 'Wie Games ziet en quizzen nakijken', ic: SPEL_IC, sub: 'Het tabblad met de quiz en Tag. Je kiest hier wie ze ziet, en kijkt quizzen en meldingen na.' },
+  { id: 'games', title: 'Games', d: 'Wie Games ziet, en instellingen per game', ic: SPEL_IC, sub: 'Hier kies je wie het tabblad ziet en wat er bovenaan staat. Elke game heeft een eigen pagina met instellingen.' },
   { id: 'map', title: 'Kaart', d: 'Wie Kaart gebruikt, cijfers en limieten', ic: I.pin, sub: 'Wie het Kaart-tabblad ziet, wie Kaart gebruikt en hoe, en de limieten. Locatie is persoonsgegevens: je ziet hier nooit wáár iemand is.' },
   { id: 'intro', title: 'Video', d: 'Welkomstvideo voor nieuwe bezoekers', ic: I.image, sub: 'Een video of pagina die iedereen één keer ziet als hij voor het eerst op Infinitum komt. Zet hem aan of uit en pas de link aan: bij een nieuwe link zien mensen hem opnieuw.' },
   { id: 'site', title: 'Downloads', d: 'Downloadlinks voor de homepage', ic: I.download || I.image, sub: 'De knoppen voor Windows en macOS op de homepage. Plak hier de link naar het installatiebestand (bijv. een GitHub-release). Laat je een link leeg, dan staat daar “Binnenkort beschikbaar”. De webversie (/web) staat er altijd.' },

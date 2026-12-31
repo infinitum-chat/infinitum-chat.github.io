@@ -15,7 +15,7 @@ const OS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && 
   : /Android/.test(ua) ? 'android' : /CrOS/.test(ua) ? 'chromeos' : /Windows/.test(ua) ? 'windows' : /Mac/.test(ua) ? 'mac' : 'other';
 
 /* ---------- downloadlinks ---------- */
-const clean = (c) => ({ windowsUrl: urlOk(c && c.windowsUrl) ? c.windowsUrl : '', macUrl: urlOk(c && c.macUrl) ? c.macUrl : '', version: String((c && c.version) || '').slice(0, 40), games: Array.isArray(c && c.games) ? c.games.filter((g) => typeof g === 'string' && /^[a-z0-9]{1,20}$/.test(g)) : [], feed: !!(c && c.feed === true) });
+const clean = (c) => ({ windowsUrl: urlOk(c && c.windowsUrl) ? c.windowsUrl : '', macUrl: urlOk(c && c.macUrl) ? c.macUrl : '', version: String((c && c.version) || '').slice(0, 40), games: Array.isArray(c && c.games) ? c.games.filter((g) => typeof g === 'string' && /^[a-z0-9]{1,20}$/.test(g)) : [], feed: !!(c && c.feed === true), inst: { mayday: { beeld: c && c.inst && c.inst.mayday && c.inst.mayday.beeld === 'zee' ? 'zee' : 'polder' } } });
 async function loadConfig() {
   const get = async (url, ms) => {
     const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);
@@ -30,7 +30,7 @@ async function loadConfig() {
   let fb = clean({});
   if (!c || !c.windowsUrl || !c.macUrl) { try { fb = await get(new URL('site.json', import.meta.url).href, 4000); } catch {} }
   c = c || clean({});
-  return { windowsUrl: c.windowsUrl || fb.windowsUrl, macUrl: c.macUrl || fb.macUrl, version: c.version || fb.version, games: c.games, feed: c.feed };
+  return { windowsUrl: c.windowsUrl || fb.windowsUrl, macUrl: c.macUrl || fb.macUrl, version: c.version || fb.version, games: c.games, feed: c.feed, inst: c.inst };
 }
 
 const LABEL = { windows: T('Download voor Windows', 'Download for Windows'), mac: T('Download voor macOS', 'Download for macOS') };
@@ -93,7 +93,7 @@ function setDesk(os, a, alt, url) {
 }
 function applyConfig(c) {
   CFG = c; if ($('navFeed')) $('navFeed').hidden = !c.feed;   // Admin -> Feed: iedereen, ook zonder account
-  const ng = $('navGames'); if (ng) { ng.hidden = !c.games.length; for (const a of ng.querySelectorAll('[data-game]')) a.hidden = !c.games.includes(a.dataset.game); }   // Admin -> Games -> op de homepage
+  const ng = $('navGames'); if (ng) { ng.hidden = !c.games.length; for (const a of ng.querySelectorAll('[data-game]')) a.hidden = !c.games.includes(a.dataset.game); const mb = $('maydayBeeld'), zee = c.inst.mayday.beeld === 'zee'; if (mb) { mb.closest('a').classList.toggle('zee', zee); if (zee) mb.src = mb.src.replace('polder', 'zee'); } }   // Admin -> Games -> op de homepage
   setDesk('windows', $('dlWin'), $('altWin'), c.windowsUrl);
   setDesk('mac', $('dlMac'), $('altMac'), c.macUrl);
   const ver = $('dlVer');
