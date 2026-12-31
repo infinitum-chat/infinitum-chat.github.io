@@ -1,5 +1,5 @@
-import { _t } from './i18n.js?v=1.0.122';
-import { klok } from './video.js?v=1.0.59';
+import { _t } from './i18n.js?v=1.0.123';
+import { klok } from './video.js?v=1.0.60';
 /* Video's kijken op de Feed (pb366). Hoort bij js/feed.js, dat alles geeft wat hier nodig is (C).
    - film(p, f, los)  een video in een post: speelt met geluid zodra hij goed in beeld is, één tegelijk. Niet tijdens een gesprek of een jam (C.bezig), en niet als je het geluid bij zo'n video uitzette (dat onthoudt dit apparaat). Tik = verder in het kopje Video's.
    - Waar je in een video was, blijft even bewaard (PLEK): van de lijst naar Video's, naar een ander tabblad en terug.
