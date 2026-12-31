@@ -1,6 +1,6 @@
-import { _t, _x } from './i18n.js?v=1.0.118';
-import { EIGEN, createPagina, eigenIc, zetInst, inst } from './spellen.js?v=1.0.30';
-import { plaat } from './maydaykaart.js?v=1.0.0';
+import { _t, _x } from './i18n.js?v=1.0.119';
+import { EIGEN, createPagina, eigenIc, zetInst, inst } from './spellen.js?v=1.0.31';
+import { plaat } from './maydaykaart.js?v=1.0.1';
 /* Het tabblad Games (pb377): Quiz, Tag (pb394) en Mayday Madness (pb412). Elk spel is een eigen pagina (games/quiz/, games/tag/ en games/mayday/); in de app staat die in een vak, zodat bellen
    en meldingen gewoon doorlopen. Dat vak praat met de server via __infQuiz hieronder, want de app is al ingelogd.
    Wie het tabblad ziet, staat in Admin -> Games. Kent de server /api/quiz nog niet, dan is er niets van te zien. */
