@@ -5984,6 +5984,7 @@ globalThis.__INF_EN = Object.assign(Object.create(null), {
 "Onverwoestbaar":"Indestructible",
 "Onvoldoende bewijs":"Not enough evidence",
 "Onzichtbaar":"Invisible",
+"Oogkleur":"Eye colour",
 "Ook aanpassen en weghalen":"Also edit and delete them",
 "Ook als iemand je post herplaatst of je video hypet, en als hij 100, 1.000 of 10.000 keer is bekeken.":"Also when someone reposts your post or hypes your video, and when it reaches 100, 1,000 or 10,000 views.",
 "Ook als iemand je post herplaatst of je video hypet. Op dezelfde post komen ze samen.":"Also when someone reposts your post or hypes your video. They’re grouped per post.",

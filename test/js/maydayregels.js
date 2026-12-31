@@ -32,7 +32,7 @@ export const TEL = ['vl', 'ster5', 'fix', 'gaf', 'nood', 'over', 'eind', 'chaos'
    Hoeden en kleding met een prijs koop je één keer (p.kast), de rest is van iedereen. p.robin is hetzelfde voor de medespeler van de computer. ---------- */
 export const HOED = [['geen', 0], ['pet', 0], ['cap', 0], ['muts', 0], ['feest', 80], ['stro', 120], ['koks', 180], ['cowboy', 260], ['vlieg', 400], ['piraat', 650], ['eend', 1200], ['kroon', 2500]];
 export const KLEED = [['hemd', 0], ['trui', 0], ['streep', 0], ['hes', 90], ['hawaii', 160], ['jas', 380], ['uniform', 700], ['smoking', 950], ['held', 1500]];
-export const POPN = [8, 5, 10, 10, 5, 4, HOED.length, 10, KLEED.length, 10], POP0 = [1, 0, 0, 1, 0, 0, 1, 1, 0, 0], ROBIN0 = [5, 0, 0, 2, 0, 0, 1, 3, 0, 0];
+export const POPN = [8, 5, 10, 10, 5, 4, HOED.length, 10, KLEED.length, 10, 10], POP0 = [1, 0, 0, 1, 0, 0, 1, 1, 0, 0, 0], ROBIN0 = [5, 0, 0, 2, 0, 0, 1, 3, 0, 0, 0];
 export const kastVan = (l) => (Array.isArray(l) ? [...HOED.map((x) => 'h:' + x[0]), ...KLEED.map((x) => 'k:' + x[0])].filter((k) => l.includes(k)) : []);
 export const heeftKast = (kast, soort, i) => { const x = (soort === 'h' ? HOED : KLEED)[i]; return !!x && (!x[1] || kast.includes(soort + ':' + x[0])); };
 export const netPop = (a, kast) => { if (!Array.isArray(a)) return null; const u = POPN.map((n, i) => Math.max(0, Math.min(n - 1, Math.round(Number(a[i])) || 0))); if (!heeftKast(kast, 'h', u[6])) u[6] = 1; if (!heeftKast(kast, 'k', u[8])) u[8] = 0; return u; };

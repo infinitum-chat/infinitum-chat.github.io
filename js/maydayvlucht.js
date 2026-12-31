@@ -1,7 +1,7 @@
 /* Mayday Madness: de vlucht. Alleen rekenen, geen scherm, zodat de host hem kan draaien en een ander hem kan overnemen.
    S = alles wat verandert (gewone JSON, gaat zo naar de anderen); W = de wereld (vliegvelden, grond, weer), die komt bij iedereen hetzelfde uit het zaadje (seed) in S.o. */
-import { vlieg, PRIJS, VELD } from './maydayregels.js?v=1.0.1';
-import { plan, bezet, neem, over } from './maydaymaat.js?v=1.0.1';
+import { vlieg, PRIJS, VELD } from './maydayregels.js?v=1.0.2';
+import { plan, bezet, neem, over } from './maydaymaat.js?v=1.0.2';
 export const G = (n, a, b) => Math.max(a, Math.min(b, n)), DT = 1 / 60, GR = 55, BOX = 46;
 const hash = (a, b = 0, c = 0) => { let h = (a | 0) ^ Math.imul(b | 0, 374761393) ^ Math.imul(c | 0, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
 export const los = hash;
@@ -236,7 +236,7 @@ function rest(S, W, dt, cel, x0_, af) {
   for (const q of S.pr) { const a = S.t - q.at; if (q.k === 'brand') { if (a > 9) S.romp -= dt * 1.1; if (a > 42) { q.k = 'motor'; S.romp -= 12; zeg(S, 'knal'); } } else if (q.k === 'keuken' && a > 22) S.romp -= dt * .7; else if (q.k === 'raam' && S.y > 900) S.romp -= dt * .16; else if (q.k === 'geit') S.romp -= dt * .1; }
   for (let i = S.tape.length - 1; i >= 0; i--) { const q = S.tape[i]; if (S.t > q.at) { S.tape.splice(i, 1); if (rnd(S) < .62) { zeg(S, 'tapelos', q.k); probleem(S, q.k, { e: q.e >= 0 ? q.e : undefined }); } } }
   if (o.kl) opdracht(S, W, x0_, dt); else if (o.nw) noodgeval(S, W, dt); if (S.bzk === 'stiekem' && S.legT > 38 && !S.grond && !S.nl) { S.bzk = ''; probleem(S, 'stiekem'); }
-  if (o.soort !== 'les' && !S.grond && !S.nl) { S.np -= dt; const dicht = af > 0 && af < 2600; if (S.np <= 0) { S.np = wacht(S); if (!(dicht && rnd(S) < .7) && S.pr.length < 2 + (ch ? 2 : 0) + (o.pr > 1 ? 1 : 0)) { kiesProbleem(S, W); if (ch && rnd(S) < .3) kiesProbleem(S, W); } } dingen(S, W, dt); }
+  if (o.soort !== 'les' && !S.grond && !S.nl) { S.np -= dt; const dicht = af > 0 && af < 2600; if (S.np <= 0) { S.np = wacht(S); if (!(dicht && rnd(S) < .7) && S.pr.length < 2 + (ch ? (W.taak ? (W.P.st > 1 ? 1 : 0) : 2) : 0) + (o.pr > 1 ? 1 : 0) && !(W.taak && S.e.length && S.e.every((x) => x <= 0))) { kiesProbleem(S, W); if (ch && !W.taak && rnd(S) < .3) kiesProbleem(S, W); } } dingen(S, W, dt); }
   if (S.pas.length) passagiers(S, W, dt); samen(S, W, dt); if (S.wil && S.t - S.wilT > 7) { S.pil = S.wil; S.wil = ''; zeg(S, 'stuur', S.pil); } if (S.romp <= 0) crash(S, 'schade');
 }
 /* een helikopter: gas = vooruit (onderaan een beetje achteruit, daarboven stil hangen), omhoog en omlaag = recht omhoog en omlaag */
