@@ -1,6 +1,6 @@
 /* Mayday Madness: de muziek. Een klein bossa-orkest, helemaal gemaakt met Web Audio (geen bestanden). Eigen liedjes: het thema (deel a en b), de storm en de landing.
    Tijdens de vlucht luistert het orkest mee: per wereld speelt een ander instrument de melodie, hoe meer er stuk is hoe drukker het wordt, en gekke effecten hoor je terug. */
-import { maak, volume } from './tagklank.js?v=1.0.27';
+import { maak, volume } from './tagklank.js?v=1.0.28';
 const hz = (m) => 440 * 2 ** ((m - 69) / 12);
 /* ---------- de instrumenten: (tijd, toon, duur, hard) ---------- */
 export function band(ac, uit) {
