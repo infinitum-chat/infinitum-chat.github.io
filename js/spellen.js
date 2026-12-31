@@ -1,4 +1,4 @@
-import { _t } from './i18n.js?v=1.0.120';
+import { _t } from './i18n.js?v=1.0.121';
 import { beeldOk, plaat, tafereel, titel } from './maydaykaart.js?v=1.0.1';
 /* Games: de lijst met games van Infinitum zelf en de pagina erbij (pb390).
    Een nieuwe game: hier een regel in EIGEN (naam, tekst, klasse met de kleuren in styles.css, tekening) en op de server een regel in lib/spellen390.js.
@@ -12,7 +12,7 @@ export const zetInst = (o) => { INST = { mayday: { beeld: beeldOk(o?.mayday?.bee
 export const EIGEN = {
   quiz: { naam: () => _t('Quiz'), tekst: () => _t('Maak een quiz en speel hem samen. Meedoen kan met een code, ook zonder account.'), kl: 'gm-quiz', art: blokken(['A', 'B', 'C', 'D', '?', '♪']), ic: ['A', 'B', 'C', 'D'] },
   tag: { naam: () => _t('Tag'), tekst: () => _t('Ren, spring en blijf uit de buurt van de tikker. Met 2 tot 8 spelers.'), kl: 'gm-tag', art: beeld(['pop1', 'pop2', 'pop3']), ic: beeld(['pop1']) },
-  mayday: { van: 'Stoel 14C', naam: () => _t('Mayday Madness'), tekst: () => _t('Vlieg, los onderweg elk probleem op en land veilig. Alleen of met hooguit 4 spelers.'), kl: 'gm-mayday', kl2: () => 'mm-' + INST.mayday.beeld, titel: (h) => titel(h, INST.mayday.beeld), art: [(h, groot) => tafereel(h, INST.mayday.beeld, groot ? 'groot' : 'dichtbij')], get ic() { return [{ s: plaat(INST.mayday.beeld, 'ic') }]; } }
+  mayday: { naam: () => _t('Mayday Madness'), tekst: () => _t('Vlieg, los onderweg elk probleem op en land veilig. Alleen of met hooguit 4 spelers.'), kl: 'gm-mayday', kl2: () => 'mm-' + INST.mayday.beeld, titel: (h) => titel(h, INST.mayday.beeld), art: [(h, groot) => tafereel(h, INST.mayday.beeld, groot ? 'groot' : 'dichtbij')], get ic() { return [{ s: plaat(INST.mayday.beeld, 'ic') }]; } }
 };
 const isEigen = (k) => typeof k === 'string' && k.startsWith('inf:');
 export const eigenVan = (k) => (isEigen(k) && Object.prototype.hasOwnProperty.call(EIGEN, k.slice(4)) ? EIGEN[k.slice(4)] : null);
