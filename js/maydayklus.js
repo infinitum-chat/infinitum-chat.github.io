@@ -1,12 +1,12 @@
 /* Mayday Madness: de klusjes om iets te repareren. Allemaal kort (een paar tellen) en te doen met muis, vinger of toetsen.
    klus(soort, zaad, klaar, wat) geeft { el, stop }; klaar() als het gelukt is. */
-import { _t } from './i18n.js?v=1.0.127';
-import { h } from './quizui.js?v=1.0.46';
-import { los } from './maydayvlucht.js?v=1.0.3';
+import { _t } from './i18n.js?v=1.0.128';
+import { h } from './quizui.js?v=1.0.47';
+import { los } from './maydayvlucht.js?v=1.0.4';
 import { INK, RO, CR, BL, GE, GR, OR, PA, TE, RUIT, STAAL, WIT, zet, ell, blok, boog, S, zacht, lijnS } from './maydayinkt.js?v=1.0.0';
-import { geit, poes, prent, hoofd, uiterlijk } from './maydayprent.js?v=1.0.4';
-import { vlam } from './maydaytoestel.js?v=1.0.4';
-import { klank } from './maydayklank.js?v=1.0.14';
+import { geit, poes, prent, hoofd, uiterlijk } from './maydayprent.js?v=1.0.5';
+import { vlam } from './maydaytoestel.js?v=1.0.5';
+import { klank } from './maydayklank.js?v=1.0.15';
 const TAU = Math.PI * 2, KL = [RO, BL, GE, GR];
 /* de achtergronden: één keer getekend en daarna steeds neergezet */
 const zeshoek = (D, h, x) => { for (let y = 12; y < h; y += 21) D.vlak(ell(x, y, 2.4, 2.4, 0, 10), '#5b6b78', 1, false); };

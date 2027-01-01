@@ -1,6 +1,6 @@
 /* Mayday Madness: de muziek. Een klein bossa-orkest, helemaal gemaakt met Web Audio (geen bestanden). Eigen liedjes: het thema (deel a en b), de storm en de landing.
    Tijdens de vlucht luistert het orkest mee: per wereld speelt een ander instrument de melodie, hoe meer er stuk is hoe drukker het wordt, en gekke effecten hoor je terug. */
-import { maak, volume } from './tagklank.js?v=1.0.31';
+import { maak, volume } from './tagklank.js?v=1.0.32';
 const hz = (m) => 440 * 2 ** ((m - 69) / 12);
 /* ---------- de instrumenten: (tijd, toon, duur, hard) ---------- */
 export function band(ac, uit) {
@@ -82,7 +82,7 @@ export const muziek = {
   /* 'menu' (begin, hangar, lobby), 'vlucht', of '' voor stil; na = zoveel seconden wachten (bijvoorbeeld op een deuntje) */
   speel(w, na = 0) { if (w === wat) return; if (!w) { this.stop(); return; } const ac = start(); if (!ac) return; const eerst = !wat; wat = w; N = null; vast = null; dempt = 1; uitl.frequency.setTargetAtTime(18000, ac.currentTime, .05); this.wiebel(false); const t = Math.max(ac.currentTime + na, vrij) + .12; stap = 0; tel = .95; wanneer = t; bus.gain.cancelScheduledValues(ac.currentTime); if (eerst && t > vrij + .2) bus.gain.setValueAtTime(.0001, ac.currentTime); glij(.25); plan(); },
   /* tijdens de vlucht: kijk hoe het gaat, het orkest past zich aan bij de volgende maat */
-  vlucht(S, W) { if (wat !== 'vlucht' || !S) return; const vl = S.fase === 'vlucht', af = W.haven(S.leg).x - S.x, kap = S.pr.length + (S.gek ? 1 : 0) + (S.romp < 30 ? 1 : 0); N = { st: vl ? (kap > 2 ? 2 : kap ? 1 : 0) : 0, th: W.thema(W.legVan(S.x)), storm: vl && !S.grond && (S.cel === 'storm'), nader: vl && !S.grond && af > -200 && af < 2600, zweef: vl && S.brand <= 0, gek: S.gek?.k || '' }; const g = N.gek === 'zweef' || N.gek === 'omkeer'; if (g !== !!wieb) this.wiebel(g); },
+  vlucht(S, W) { if (wat !== 'vlucht' || !S) return; const vl = S.fase === 'vlucht', af = W.haven(S.leg).x - S.x, kap = S.pr.length + (S.gek ? 1 : 0) + (S.romp < 30 ? 1 : 0); N = { st: vl ? (kap > 2 ? 2 : kap ? 1 : 0) : 0, th: { zee: 'eiland', groen: 'polder', heuvel: 'bergen' }[W.zone(S.x)] || W.zone(S.x), storm: vl && !S.grond && (S.cel === 'storm'), nader: vl && !S.grond && af > -200 && af < 2600, zweef: vl && S.brand <= 0, gek: S.gek?.k || '' }; const g = N.gek === 'zweef' || N.gek === 'omkeer'; if (g !== !!wieb) this.wiebel(g); },
   wiebel(a) { if (!B || !!wieb === a) return; if (!a) { try { wieb.o.stop(); } catch { /* al uit */ } wieb.g.disconnect(); wieb = null; return; } const o = B.ac.createOscillator(), g = B.ac.createGain(); o.frequency.value = .9; g.gain.value = 5000; uitl.frequency.setTargetAtTime(6200, B.ac.currentTime, .1); o.connect(g).connect(uitl.frequency); o.start(); wieb = { o, g }; },
   /* even zachter: tijdens de omroep of in de pauze */
   zacht(a) { dempt = a ? .3 : 1; if (!B) return; if (!wieb) uitl.frequency.setTargetAtTime(a ? 1400 : 18000, B.ac.currentTime, .12); glij(.12); }, duik(sec) { this.zacht(true); clearTimeout(this.dk); this.dk = setTimeout(() => this.zacht(false), sec * 1000); },

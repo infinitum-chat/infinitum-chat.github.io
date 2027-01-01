@@ -1,12 +1,12 @@
 /* Mayday Madness: de cabine van dichtbij, voor wie niet vliegt. Je loopt van staart tot neus, helpt de passagiers en repareert wat kapot is.
    Waar alles staat en wie wat doet: js/maydaymaat.js. Maten: 50 = 1 pas; (0, 0) = de vloer aan de staartkant, omhoog = min. Beeld (js/maydayteken.js) tekent de lucht erachter. */
-import { G, heeft, WENS } from './maydayvlucht.js?v=1.0.3';
-import { vlieg } from './maydayregels.js?v=1.0.3';
+import { G, heeft, WENS } from './maydayvlucht.js?v=1.0.4';
+import { vlieg } from './maydayregels.js?v=1.0.4';
 import { INK, RO, CR, BL, GE, GR, OR, PA, TE, HOUT, WIT, GRIJS, RUIT, STAAL, don, S as V, ell, blok, draai, zacht, Doek, zet } from './maydayinkt.js?v=1.0.0';
-import { VERF, crew, hoofd, loper, geit, poes, icoon } from './maydayprent.js?v=1.0.4';
-import { vlam, bui, gast, klein, kapot } from './maydaytoestel.js?v=1.0.4';
-import { bel, rondje, pijl } from './maydayteken.js?v=1.0.6';
-import { plan, waar, waarD, wil, mand, buren, bezet, Loper, STEEK } from './maydaymaat.js?v=1.0.3';
+import { VERF, crew, hoofd, loper, geit, poes, icoon } from './maydayprent.js?v=1.0.5';
+import { vlam, bui, gast, klein, kapot } from './maydaytoestel.js?v=1.0.5';
+import { bel, rondje, pijl } from './maydayteken.js?v=1.0.7';
+import { plan, waar, waarD, wil, mand, buren, bezet, Loper, STEEK } from './maydaymaat.js?v=1.0.4';
 const E = 50, TAU = Math.PI * 2, HG = 7.6, DK = 440, kalm = matchMedia('(prefers-reduced-motion: reduce)'), LETTER = '"Londrina Solid", Overpass, sans-serif', MUUR = '#f3dfb4', PLINT = '#86b9b6', KIER = '#5b6478';
 const doos = (D, x, y, w, h_, k, r = 6, b = 4, sch) => D.vorm(blok(x, y, w, h_, r), k, b, sch);
 /* ---------- losse stukken, één keer getekend ---------- */
@@ -63,7 +63,7 @@ export class Cabine {
     const c = B.c, { w, h } = B, { Q, P, ik } = this, t = (this.t += dt), onder = (o.onder ?? .84) * h, u = G(Math.min(onder / (h < 520 ? 7.4 : 9.6), w / (w < 700 ? 9.5 : 17)), 19, 72), s = this.s = u / E, uit = heeft(S, 'stroom'), KL = B.KL; const er = S.fase === 'uit', vy = this.vy = Math.min(onder - 14, h - 10) - Math.max(er ? u * 2.5 : 0, G((onder - u * 9.4) * .42, 0, u * 3)); this.cy = this.cy === undefined ? ik.d : this.cy + (ik.d - this.cy) * Math.min(1, dt * 9);
     /* de camera loopt mee en kijkt een stukje vooruit */
     const br = w / u, min = -1.6, max = Q.L + 2.4 - br, wens = max < min ? (min + max) / 2 : G(ik.x + (ik.gaat ? (ik.links ? -1.2 : 1.2) : 0) - br / 2, min, max); this.cam = this.cam === null ? wens : this.cam + (wens - this.cam) * Math.min(1, dt * 5); this.ox = -this.cam * u; this.hits = [];
-    B.z = .5; B.lucht(tijd, S.y); B.land(S, vy - u * 3 + G(S.y / 900, -1, 1) * u * 1.6); B.wolken(S, .8); c.save(); const schud = B.sch + (kalm.matches ? 0 : Math.max(0, S.on - .55) * 3); if (schud > .3) c.translate(Math.sin(t * 61) * schud, Math.sin(t * 53) * schud); if (!kalm.matches && !S.grond) { c.translate(w / 2, vy); c.rotate(-G(S.th, -.4, .4) * .16); c.translate(-w / 2, -vy); }
+    B.z = .5; B.rol = .9; B.px = w * .5; B.lucht(tijd, S.y, S.x); B.land(S, vy - u * 3 + G(S.y / 900, -1, 1) * u * 1.6); B.wolken(S, .8); c.save(); const schud = B.sch + (kalm.matches ? 0 : Math.max(0, S.on - .55) * 3); if (schud > .3) c.translate(Math.sin(t * 61) * schud, Math.sin(t * 53) * schud); if (!kalm.matches && !S.grond) { c.translate(w / 2, vy); c.rotate(-G(S.th, -.4, .4) * .16); c.translate(-w / 2, -vy); }
     if (er) { const g = vy + 170 * s; c.fillStyle = KL('#8db394'); c.fillRect(-60, g, w + 120, h); c.lineWidth = 4; c.strokeStyle = INK; c.beginPath(); c.moveTo(-60, g); c.lineTo(w + 60, g); c.stroke(); }
     c.translate(this.ox, vy + this.cy * DK * s); c.scale(s, s); const D = new Doek(c, 4), x0 = this.cam * E - 60, x1 = (this.cam + br) * E + 60, zicht = (x, m = 130) => x * E > x0 - m && x * E < x1 + m, stuk = (x, naam, vak, f, b = 4) => { if (!zicht(x, vak[2])) return; c.save(); c.translate(x * E, 0); zet(c, 'cb' + naam, vak, b, f, null); c.restore(); }, k = o.k || [2, 0, 1], ro = VERF[k[0]] || RO, ac = VERF[k[1]] || CR;
     /* de romp eromheen: dak, buik, staart en neus */
