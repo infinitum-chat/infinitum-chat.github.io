@@ -1,12 +1,12 @@
 /* Mayday Madness: de cabine van dichtbij, voor wie niet vliegt. Je loopt van staart tot neus, helpt de passagiers en repareert wat kapot is.
    Waar alles staat en wie wat doet: js/maydaymaat.js. Maten: 50 = 1 pas; (0, 0) = de vloer aan de staartkant, omhoog = min. Beeld (js/maydayteken.js) tekent de lucht erachter. */
-import { G, heeft, WENS } from './maydayvlucht.js?v=1.0.2';
-import { vlieg } from './maydayregels.js?v=1.0.2';
+import { G, heeft, WENS } from './maydayvlucht.js?v=1.0.3';
+import { vlieg } from './maydayregels.js?v=1.0.3';
 import { INK, RO, CR, BL, GE, GR, OR, PA, TE, HOUT, WIT, GRIJS, RUIT, STAAL, don, S as V, ell, blok, draai, zacht, Doek, zet } from './maydayinkt.js?v=1.0.0';
-import { VERF, crew, hoofd, loper, geit, poes, icoon } from './maydayprent.js?v=1.0.3';
-import { vlam, bui, gast, klein, kapot } from './maydaytoestel.js?v=1.0.3';
-import { bel, rondje, pijl } from './maydayteken.js?v=1.0.5';
-import { plan, waar, waarD, wil, mand, buren, bezet, Loper, STEEK } from './maydaymaat.js?v=1.0.2';
+import { VERF, crew, hoofd, loper, geit, poes, icoon } from './maydayprent.js?v=1.0.4';
+import { vlam, bui, gast, klein, kapot } from './maydaytoestel.js?v=1.0.4';
+import { bel, rondje, pijl } from './maydayteken.js?v=1.0.6';
+import { plan, waar, waarD, wil, mand, buren, bezet, Loper, STEEK } from './maydaymaat.js?v=1.0.3';
 const E = 50, TAU = Math.PI * 2, HG = 7.6, DK = 440, kalm = matchMedia('(prefers-reduced-motion: reduce)'), LETTER = '"Londrina Solid", Overpass, sans-serif', MUUR = '#f3dfb4', PLINT = '#86b9b6', KIER = '#5b6478';
 const doos = (D, x, y, w, h_, k, r = 6, b = 4, sch) => D.vorm(blok(x, y, w, h_, r), k, b, sch);
 /* ---------- losse stukken, één keer getekend ---------- */

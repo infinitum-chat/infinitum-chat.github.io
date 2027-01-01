@@ -20,14 +20,14 @@
       var s = JSON.parse(localStorage.getItem('infinitum-settings') || '{}'), t = s.theme || 'dark';
       document.documentElement.dataset.theme = t === 'system' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : t === 'light' ? 'light' : 'dark';
       var tl = localStorage.getItem('infinitum-lang'); if (!tl && !/^nl/i.test(navigator.language || 'nl')) { tl = 'en'; localStorage.setItem('infinitum-lang', 'en'); }
-      if (tl === 'en' || tl === 'eend') { document.documentElement.lang = tl === 'en' ? 'en' : 'x-eend'; document.write('<script src="../../js/lang/en.js?v=1.0.125"><\/script>' + (tl === 'eend' ? '<script src="../../js/lang/eends.js?v=1.0.103"><\/script>' : '')); }
+      if (tl === 'en' || tl === 'eend') { document.documentElement.lang = tl === 'en' ? 'en' : 'x-eend'; document.write('<script src="../../js/lang/en.js?v=1.0.126"><\/script>' + (tl === 'eend' ? '<script src="../../js/lang/eends.js?v=1.0.104"><\/script>' : '')); }
     } catch (e) {}
   </script>
   <link rel="preload" href="../../assets/fonts/overpass.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="../../assets/fonts/londrina-solid.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="../tag/tag.css?v=1.0.5">
-  <link rel="stylesheet" href="mayday.css?v=1.0.7">
-  <script type="module" src="../../js/maydaystart.js?v=1.0.4"></script>
+  <link rel="stylesheet" href="mayday.css?v=1.0.8">
+  <script type="module" src="../../js/maydaystart.js?v=1.0.5"></script>
 </head>
 <body>
   <div id="mayday"></div>

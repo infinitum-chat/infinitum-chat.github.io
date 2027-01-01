@@ -21,8 +21,8 @@ export const vlieg = (id) => VLIEG.find((v) => v.id === id) || VLIEG[0];
 export const UP = ['motor', 'vleugel', 'wiel', 'tank', 'stoel', 'keuken'], UPMAX = 3;
 export const upPrijs = (v, i, n) => Math.round((45 + v.prijs * .05) * [1, 1.9, 3.2][n] * [1.15, 1.1, .9, .9, 1, 1][i] / 5) * 5;
 // onderdelen om te repareren, en spullen voor de passagiers
-export const DEEL = { motor: 24, blus: 16, plak: 12, olie: 14, zeker: 10, raam: 18, dooi: 12, band: 10 };
-export const VOOR = { eten: 7, drink: 4, deken: 9, zak: 3, kit: 12 };
+export const DEEL = { motor: 12, blus: 8, plak: 6, olie: 7, zeker: 5, raam: 9, dooi: 6, band: 5 };
+export const VOOR = { eten: 4, drink: 2, deken: 5, zak: 2, kit: 6 };
 export const PRIJS = { ...DEEL, ...VOOR }, MAXINV = 30;
 export const VELD = [['polder', 0], ['eiland', 8], ['stad', 20], ['bergen', 36], ['woestijn', 56], ['sneeuw', 80]];
 export const KLEUR = ['#f4f6ff', '#ffd23f', '#ff6a5e', '#3d8bff', '#35c26b', '#9b6bff', '#ff8fc7', '#2b3158', '#ff9d2e', '#36c9c6'];
@@ -70,16 +70,18 @@ export const VRAAG = { leeg: 1, pax: 1, vracht: 1 };
 const bed = (o, keer) => Object.keys(PRIJS).reduce((s, k) => s + H(G(o?.[k], 0, 99)) * PRIJS[k] * keer, 0);
 export const repKost = (v, romp, n) => H((100 - G(romp, 0, 100)) / 100 * 16 * v.bet + n * 4 * v.bet);
 /* u = wat er gebeurde: { v, mo gewoon|chaos|echt, xc, pr 0..2, la leeg|pax|vracht, gv 0..2, soort vlucht|eind|over|dag|les, naar, crash, sec, land [{ vy, mid, nood, romp, sec, tv, n, tijd }], fix, gaf, glij, romp, op, bd, bk, rk, samen, deel, kl opdracht, tk [gedaan, van hoeveel], wtr landingen op het water, bz 1 als een bijzondere passagier het naar de zin had }
-   eigen = van wie het vliegtuig is (die betaalt de spullen en de reparatie). Geeft { regels, munt, ster, nieuw } en past p aan. maxSec: hoe lang het hooguit geduurd kan hebben */
+   pb420: een reparatie brengt altijd iets op, iets geven geeft meteen fooi, elke landing heeft een vast bedrag en bij samen vliegen krijgt de eigenaar de helft van de gebruikte spullen terug
+   eigen = van wie het vliegtuig is (die betaalt de spullen en de reparatie). Geeft { regels, munt, ster, nieuw, op (wat de gebruikte spullen waard waren) } en past p aan. maxSec: hoe lang het hooguit geduurd kan hebben */
 export function verwerk(p, u, maxSec, nu) {
-  const v = vlieg(u.v), les = u.soort === 'les', R = [], eigen = !u.gast, D = Array.isArray(u.land) ? u.land.slice(0, 60) : []; let over = G(maxSec, 0, 7200), basis = 0, pax = 0, fooi = 0, taak = 0, nood = 0, veilig = 0, beste = 0, st = 0, n5 = 0, tv = 0, tn = 0; const mk = (u.mo === 'echt' ? 1.4 : u.mo === 'chaos' ? (u.xc ? 1.25 : 1.15) : 1) * [.85, 1, 1.25][H(G(u.pr, 0, 2))];
+  const v = vlieg(u.v), les = u.soort === 'les', R = [], eigen = !u.gast, D = Array.isArray(u.land) ? u.land.slice(0, 60) : []; let over = G(maxSec, 0, 7200), basis = 0, neer = 0, op = 0, pax = 0, fooi = 0, taak = 0, nood = 0, veilig = 0, beste = 0, st = 0, n5 = 0, tv = 0, tn = 0; const mk = (u.mo === 'echt' ? 1.4 : u.mo === 'chaos' ? (u.xc ? 1.25 : 1.15) : 1) * [.85, 1, 1.25][H(G(u.pr, 0, 2))];
   for (const l0 of D) {
-    const l = { vy: G(l0.vy, 0, 99), mid: G(l0.mid, 0, 1), nood: !!l0.nood, romp: G(l0.romp, 0, 100), tijd: G(l0.tijd ?? 1, 0, 1), ng: !!(l0.nood && l0.ng), vl: G(l0.vl ?? 1, 0, 1) }, s = Math.min(G(l0.sec, 0, 1500), over); over -= s; const x = sterren(l), b = 11 * v.bet * s / 60 * mk; st += x; if (x === 5) n5++; if (punten(l) > beste) beste = punten(l); basis += b * [0, .4, .65, .85, 1, 1.25][x]; taak += b; if (l.ng) { nood += b * .7 * l.vl; if (l.vl > .999) veilig = 1; }
+    const l = { vy: G(l0.vy, 0, 99), mid: G(l0.mid, 0, 1), nood: !!l0.nood, romp: G(l0.romp, 0, 100), tijd: G(l0.tijd ?? 1, 0, 1), ng: !!(l0.nood && l0.ng), vl: G(l0.vl ?? 1, 0, 1) }, s = Math.min(G(l0.sec, 0, 1500), over); over -= s; const x = sterren(l), b = 11 * v.bet * s / 60 * mk; st += x; if (x === 5) n5++; if (punten(l) > beste) beste = punten(l); basis += b * [0, .4, .65, .85, 1, 1.25][x]; taak += b; if (!l.nood || l.ng) neer += 20 * Math.min(1, s / 60); if (l.ng) { nood += b * .7 * l.vl; if (l.vl > .999) veilig = 1; }
     if (u.la === 'vracht') pax += b * (v.laad ? .95 : .65) * (l.nood && !l.ng ? .4 : 1); else if (u.la === 'pax') { const n = Math.min(v.st, H(G(l0.n, 0, 99))), t = G(l0.tv, 0, 100); pax += b * 1.25 * n / v.st * (.35 + t / 100 * .9) * [.85, 1, 1.35][H(G(u.gv, 0, 2))] * (l.nood && !l.ng ? .5 : 1); if (t > 72) fooi += b * .45 * n / v.st * (t - 72) / 28; tv += t; tn++; }
   }
-  if (u.crash && !D.length) basis += 11 * v.bet * Math.min(G(u.sec, 0, 1500), over) / 60 * .12; const lang = G(maxSec, 0, 7200), fix = Math.min(H(G(u.fix, 0, 999)), Math.ceil(lang / 7)), gaf = Math.min(H(G(u.gaf, 0, 999)), Math.ceil(lang / 3)), klus = fix * 2 * v.bet ** .75, tk = Array.isArray(u.tk) && u.kl && v.taak ? [H(G(u.tk[0], 0, 99)), H(G(u.tk[1], 1, 99))] : null; if (tk) tk[0] = Math.min(tk[0], tk[1]);
-  const deel = u.samen ? G(u.deel ?? 1, .75, 1.25) : 1, zet = (k, x) => { x = H(x); if (x) R.push([k, x]); return x; }; let g = 0; if (!les) { g += zet('vlucht', basis * deel); g += zet(u.la === 'vracht' ? 'lading' : 'kaartje', pax * deel); g += zet('fooi', fooi * deel); if (tk) g += zet('taak', taak * (v.taak === 'pak' || v.taak === 'ijs' ? .8 : 1.5) * tk[0] / tk[1] * deel); g += zet('nood', nood * deel); if (u.bz && tn) g += zet('bijz', taak * .35 * deel); g += zet('klus', klus * deel); }
+  if (u.crash && !D.length) basis += 11 * v.bet * Math.min(G(u.sec, 0, 1500), over) / 60 * .12; const lang = G(maxSec, 0, 7200), fix = Math.min(H(G(u.fix, 0, 999)), Math.ceil(lang / 7)), gaf = Math.min(H(G(u.gaf, 0, 999)), Math.ceil(lang / 3)), klus = fix * 5 * v.bet ** .75, tk = Array.isArray(u.tk) && u.kl && v.taak ? [H(G(u.tk[0], 0, 99)), H(G(u.tk[1], 1, 99))] : null; if (tk) tk[0] = Math.min(tk[0], tk[1]);
+  const deel = u.samen ? G(u.deel ?? 1, .75, 1.25) : 1, zet = (k, x) => { x = H(x); if (x) R.push([k, x]); return x; }; let g = 0; if (!les) { fooi += Math.min(gaf, Math.ceil(lang / 8)) * 3; g += zet('vlucht', basis * deel); g += zet('landing', neer); g += zet(u.la === 'vracht' ? 'lading' : 'kaartje', pax * deel); g += zet('fooi', fooi * deel); if (tk) g += zet('taak', taak * (v.taak === 'pak' || v.taak === 'ijs' ? .8 : 1.5) * tk[0] / tk[1] * deel); g += zet('nood', nood * deel); if (u.bz && tn) g += zet('bijz', taak * .35 * deel); g += zet('klus', klus * deel); }
   if (eigen && !les) {
+    for (const k of Object.keys(PRIJS)) op += Math.min(H(G(u.op?.[k], 0, 99)), H(G((p.inv[k] || 0) + G(u.bd?.[k], 0, 99) + G(u.bk?.[k], 0, 99), 0, 999))) * PRIJS[k]; if (u.samen) g += zet('terug', op / 2);
     const kost = bed(u.bd, 1.5) + bed(u.bk, .8); if (kost) g -= -zet('bestel', -Math.min(kost, p.m + g)); const rk = Math.min(H(G(u.rk, 0, 1e6)), p.m + g); if (rk > 0) g += zet('tussen', -rk);
     const rep = Math.min(repKost(v, u.crash ? 0 : u.romp, 0), H(Math.max(0, g) * .6)); if (rep > 0) g += zet('schade', -rep);   // nooit meer dan een deel van wat je verdiende: je kunt niet vastlopen
     for (const k of Object.keys(PRIJS)) { const n = H(G((p.inv[k] || 0) + H(G(u.bd?.[k], 0, 99)) + H(G(u.bk?.[k], 0, 99)) - H(G(u.op?.[k], 0, 99)), 0, MAXINV)); if (n) p.inv[k] = n; else delete p.inv[k]; }
@@ -92,7 +94,7 @@ export function verwerk(p, u, maxSec, nu) {
     p.log.unshift({ at: nu, v: v.id, n: String(u.naar || ''), s: D.length ? H(st / D.length) : 0, m: 0, so: u.soort, mo: u.mo, k: D.length, sec: H(lang), cr: u.crash ? 1 : 0, sa: u.samen ? 1 : 0 }); p.log.length = Math.min(p.log.length, 40);
   }
   const nieuw = []; for (const [k, f, b] of PREST) if (!p.pr.includes(k) && f(new Proxy(c, { get: (o, x) => o[x] || 0 }), p)) { p.pr.push(k); nieuw.push(k); g += zet('prijs', b); } p.m = Math.max(0, p.m + g); if (!les && p.log[0]) p.log[0].m = g;
-  return { regels: R, munt: g, ster: D.length ? Math.round(st / D.length) : 0, best: beste, land: D.length, nieuw, fix, ster5: n5 };
+  return { regels: R, munt: g, ster: D.length ? Math.round(st / D.length) : 0, best: beste, land: D.length, nieuw, fix, ster5: n5, op };
 }
 export const dagScore = (u) => { const l = u.land?.[0]; if (!l) return 0; return H(G(punten({ ...l, vy: G(l.vy, 0, 99), mid: G(l.mid, 0, 1), romp: G(l.romp, 0, 100), tijd: G(l.tijd, 0, 1) }), 0, 100) * 6.5 + G(l.tv, 0, 100) * 2.5 + Math.min(100, G(u.fix, 0, 99) * 20)); };
 /* ---------- een vlucht beginnen ---------- */

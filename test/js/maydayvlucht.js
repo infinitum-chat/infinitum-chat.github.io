@@ -1,7 +1,7 @@
 /* Mayday Madness: de vlucht. Alleen rekenen, geen scherm, zodat de host hem kan draaien en een ander hem kan overnemen.
    S = alles wat verandert (gewone JSON, gaat zo naar de anderen); W = de wereld (vliegvelden, grond, weer), die komt bij iedereen hetzelfde uit het zaadje (seed) in S.o. */
-import { vlieg, PRIJS, VELD } from './maydayregels.js?v=1.0.2';
-import { plan, bezet, neem, over } from './maydaymaat.js?v=1.0.2';
+import { vlieg, PRIJS, VELD } from './maydayregels.js?v=1.0.3';
+import { plan, bezet, neem, over } from './maydaymaat.js?v=1.0.3';
 export const G = (n, a, b) => Math.max(a, Math.min(b, n)), DT = 1 / 60, GR = 55, BOX = 46;
 const hash = (a, b = 0, c = 0) => { let h = (a | 0) ^ Math.imul(b | 0, 374761393) ^ Math.imul(c | 0, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
 export const los = hash;

@@ -1,11 +1,11 @@
 /* Mayday Madness: het beeld tijdens het vliegen, met inkt op een canvas (js/maydayinkt.js). Maten in de wereld (zie VLIEG in js/maydayregels.js), y omhoog = min.
    Drie beelden: 'door' (doorkijk, met passagiers en kapotte dingen), 'buiten' en 'boven'. Vliegtuigen: js/maydaytoestel.js. Landschap: js/maydaywereld.js. */
-import { vlieg } from './maydayregels.js?v=1.0.2';
-import { G, heeft, hoogte, mik, LUS } from './maydayvlucht.js?v=1.0.2';
+import { vlieg } from './maydayregels.js?v=1.0.3';
+import { G, heeft, hoogte, mik, LUS } from './maydayvlucht.js?v=1.0.3';
 import { INK, RO, CR, BL, GE, GR, OR, HOUT, WIT, RUIT, GRIJS, don, meng, S as V, lijnS, ell, blok, draai, zacht, Doek, zet } from './maydayinkt.js?v=1.0.0';
-import { VERF, PLOEG, crew, uiterlijk, loper, icoon, icS } from './maydayprent.js?v=1.0.3';
-import { vliegtuig, vanBoven, plek, omvang, gast, vuur } from './maydaytoestel.js?v=1.0.3';
-import { TH, GRK, H, staat, flat, wolk, pluk, verte, ding } from './maydaywereld.js?v=1.0.2';
+import { VERF, PLOEG, crew, uiterlijk, loper, icoon, icS } from './maydayprent.js?v=1.0.4';
+import { vliegtuig, vanBoven, plek, omvang, gast, vuur } from './maydaytoestel.js?v=1.0.4';
+import { TH, GRK, H, staat, flat, wolk, pluk, verte, ding } from './maydaywereld.js?v=1.0.3';
 export { icS, PLOEG };
 const TAU = Math.PI * 2, kalm = matchMedia('(prefers-reduced-motion: reduce)'), LETTER = '"Londrina Solid", Overpass, Outfit, sans-serif', NACHT = '#24406b';
 /* waar de pijl vandaan komt (richting vanaf de plek), en wat er nog kan als daar al iets staat */
