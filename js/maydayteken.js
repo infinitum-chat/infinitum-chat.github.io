@@ -5,7 +5,7 @@ import { G, heeft, hoogte, mik, LUS } from './maydayvlucht.js?v=1.0.4';
 import { INK, RO, CR, BL, GE, GR, OR, HOUT, WIT, RUIT, GRIJS, don, meng, S as V, lijnS, ell, blok, draai, zacht, Doek, zet } from './maydayinkt.js?v=1.0.0';
 import { VERF, PLOEG, crew, uiterlijk, loper, icoon, icS } from './maydayprent.js?v=1.0.5';
 import { vliegtuig, vanBoven, plek, omvang, gast, vuur } from './maydaytoestel.js?v=1.0.5';
-import { TH, GRK, H, staat, flat, wolk, pluk, verte, ding } from './maydaywereld.js?v=1.0.4';
+import { TH, GRK, H, staat, flat, wolk, pluk, verte, ding } from './maydaywereld.js?v=1.0.5';
 export { icS, PLOEG };
 const TAU = Math.PI * 2, kalm = matchMedia('(prefers-reduced-motion: reduce)'), LETTER = '"Londrina Solid", Overpass, Outfit, sans-serif', NACHT = '#24406b';
 /* waar de pijl vandaan komt (richting vanaf de plek), en wat er nog kan als daar al iets staat */
@@ -33,7 +33,7 @@ export class Beeld {
     if (tijd === 3) { c.fillStyle = meng(NACHT, '#1a2947', D); c.fillRect(0, 0, w, h); yy = h * .24 + hg * 30; const r = m * .085; for (let i = 0; i < 46; i++) { const X = H(i, 1, 1) * w, Y_ = H(i, 2, 1) * h * .72; if (Math.hypot(X - x, Y_ - yy) > r * 1.8) staat(c, 'star', X, Y_, .45 + H(i, 3, 1) * .55); } if (D < .75) { c.globalAlpha = 1 - D; cir(r * 1.5, '#36568a'); cir(r, '#f3e3b4'); c.globalAlpha = 1; } return; }
     c.fillStyle = kl('l'); c.fillRect(0, 0, w, h); const r = m * (this.mini ? .3 : .37); cir(r * 1.42, kl('r1')); cir(r, kl('r2')); if (q > .1) { c.globalAlpha = q; c.strokeStyle = kl('l'); c.lineCap = 'round'; c.lineWidth = Math.max(2, m * .0035); for (let i = 0; i < 5; i++) { const Y_ = yy + r * (-.1 + i * .22), b = r * (1.25 - i * .05); c.beginPath(); c.moveTo(x - b + i * 9, Y_); c.lineTo(x + b - i * 14, Y_); c.stroke(); } c.globalAlpha = 1; }
   }
-  land(S, y0) { const { c, w, h } = this; verte(c, w, h, y0, { x: S.x, z: this.rol, px: this.px || w * .4, W: this.W }, this.KL, this.waas, kalm.matches ? 0 : this.t, this.nacht); }
+  land(S, y0, y1) { const { c, w, h } = this; verte(c, w, h, y0, { x: S.x, z: this.rol, px: this.px || w * .4, W: this.W, y1 }, this.KL, this.waas, kalm.matches ? 0 : this.t, this.nacht); }
   zij(S, W, dt, o, tijd) {
     const c = this.c, { w, h } = this, P = W.P, M = omvang(P), laag = hoogte(S, W), kr = S.gek?.k === 'krimp' ? .45 : 1, smal = w < 700, door = this.kijk === 'door', wil = (door ? (smal ? .84 : .52) : (smal ? .5 : .3)) * Math.min(w, h * 1.9) / P.len, top = door ? 3.3 : 1.8, dicht = G(1 - (laag - 60) / 700, 0, 1), z_ = Math.max(.42, Math.min(top, wil, h * (door ? .5 : .28) / M.boven) * (1 - dicht * (door ? .2 : .25))); this.z = this.z ? this.z + (z_ - this.z) * Math.min(1, dt * 1.6) : z_; if (this.mini) this.z = .003 * h; this.rol = this.mini ? this.z : Math.max(.42, Math.min(top, wil, h * (door ? .5 : .28) / M.boven));   // hoe snel de verte schuift blijft hetzelfde als je bij de grond uitzoomt, anders verspringt hij
    

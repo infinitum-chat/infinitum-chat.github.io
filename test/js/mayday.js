@@ -5,10 +5,10 @@ import { h, toast, venster, vraag, menu, seg, schuif, veld, ls, telOp, confetti 
 import { api, begin, brug, IK, Lijn } from './tagnet.js?v=1.0.31';
 import { VLIEG, vlieg, UP, UPMAX, upPrijs, DEEL, VOOR, PRIJS, MAXINV, VELD, STREEP, PREST, HOED, KLEED, POPN, POP0, ROBIN0, heeftKast, netP, koop, verwerk, dagScore, dagVan, dagO, lesO, startO, keus, open as openV } from './maydayregels.js?v=1.0.4';
 import { Wereld, uitslag, deelVan, EINDELOOS, vluchtSec } from './maydayvlucht.js?v=1.0.4';
-import { Beeld, icS, plaatje } from './maydayteken.js?v=1.0.7';
+import { Beeld, icS, plaatje } from './maydayteken.js?v=1.0.8';
 import { VERF, HUIDK, HAARK, OOGK, prent, hoofd, loper, popje, crew, uiterlijk as mens } from './maydayprent.js?v=1.0.5';
 import { RO, CR, GE, WIT, BL, TE, blok, zet, kaders, korrel } from './maydayinkt.js?v=1.0.0';
-import { Vlucht, sterEl } from './maydayspeel.js?v=1.0.15';
+import { Vlucht, sterEl } from './maydayspeel.js?v=1.0.16';
 import { VN, VU, UN, DN, VE, MO, MU, PR, RG, CRW, OP, HN, KN } from './maydaytekst.js?v=1.0.15';
 import { klank } from './maydayklank.js?v=1.0.15';
 import { muziek } from './maydaymuziek.js?v=1.0.12';
