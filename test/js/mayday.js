@@ -1,20 +1,20 @@
 /* Mayday Madness (/games/mayday): begin, hangar, vlucht kiezen, lobby en uitslag. Het vliegen zelf: js/maydayspeel.js. In de app staat dit in een vak op het tabblad Games, los geopend is het een eigen pagina.
    Met een account staat je spaarpot op de server (pb412), zonder account alleen op dit apparaat. */
-import { _t } from './i18n.js?v=1.0.128';
-import { h, toast, venster, vraag, menu, seg, schuif, veld, ls, telOp, confetti } from './quizui.js?v=1.0.47';
-import { api, begin, brug, IK, Lijn } from './tagnet.js?v=1.0.31';
+import { _t } from './i18n.js?v=1.0.129';
+import { h, toast, venster, vraag, menu, seg, schuif, veld, ls, telOp, confetti } from './quizui.js?v=1.0.48';
+import { api, begin, brug, IK, Lijn } from './tagnet.js?v=1.0.32';
 import { VLIEG, vlieg, UP, UPMAX, upPrijs, DEEL, VOOR, PRIJS, MAXINV, VELD, STREEP, PREST, HOED, KLEED, POPN, POP0, ROBIN0, heeftKast, netP, koop, verwerk, dagScore, dagVan, dagO, lesO, startO, keus, open as openV } from './maydayregels.js?v=1.0.4';
-import { Wereld, uitslag, deelVan, EINDELOOS, vluchtSec } from './maydayvlucht.js?v=1.0.4';
-import { Beeld, icS, plaatje } from './maydayteken.js?v=1.0.9';
+import { Wereld, uitslag, deelVan, EINDELOOS, vluchtSec } from './maydayvlucht.js?v=1.0.5';
+import { Beeld, icS, plaatje } from './maydayteken.js?v=1.0.10';
 import { VERF, HUIDK, HAARK, OOGK, prent, hoofd, loper, popje, crew, uiterlijk as mens } from './maydayprent.js?v=1.0.5';
 import { RO, CR, GE, WIT, BL, TE, blok, zet, kaders, korrel } from './maydayinkt.js?v=1.0.0';
-import { Vlucht, sterEl } from './maydayspeel.js?v=1.0.18';
-import { VN, VU, UN, DN, VE, MO, MU, PR, RG, CRW, OP, HN, KN } from './maydaytekst.js?v=1.0.15';
-import { klank } from './maydayklank.js?v=1.0.15';
-import { muziek } from './maydaymuziek.js?v=1.0.12';
-import { PLEK, REIS, pad } from './maydayreis.js?v=1.0.0';
+import { Vlucht, sterEl } from './maydayspeel.js?v=1.0.19';
+import { VN, VU, UN, DN, VE, MO, MU, PR, RG, CRW, OP, HN, KN } from './maydaytekst.js?v=1.0.16';
+import { klank } from './maydayklank.js?v=1.0.16';
+import { muziek } from './maydaymuziek.js?v=1.0.13';
+import { PLEK, REIS, pad } from './maydayreis.js?v=1.0.1';
 import { tafereel, titel, beeldOk } from './maydaykaart.js?v=1.0.1';
-import { geluidRij } from './tagspeel.js?v=1.0.34';
+import { geluidRij } from './tagspeel.js?v=1.0.35';
 /* op een telefoon staat het spel in een vak dat altijd ligt (js/maydaystart.js) */
 const SCHIL = (() => { try { return parent !== window ? parent.__mmSchil || null : null; } catch { return null; } })();
 const wortel = document.getElementById('mayday'), SP = 'infinitum-mayday', OPT = 'infinitum-mayday-keus', NM = 'infinitum-tag-naam', ZK = 'infinitum-mayday-z'; let P = netP(null), scherm = '', potje = null, lijn = null, l = null, vl = '', start_ = false, lobbyEl = null, binnen = 0, dag = null;

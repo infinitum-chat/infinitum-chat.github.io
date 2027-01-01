@@ -1,11 +1,11 @@
 /* Quiz: maken en aanpassen. maker({ q, acc, el, terug, bewaar, start, samen, S }) tekent zich in el en bewaart vanzelf (S: samen maken, zie js/quizsamen.js):
    met een account op de server, anders in deze browser. De vorm van een quiz staat bovenaan lib/quizregels377.js op de server. */
-import { _t } from './i18n.js?v=1.0.128';
-import { h, IC, toast, menu, venster, vraag as zeker, seg, schuif, kies, veld, sorteer, id as nieuwId, klok } from './quizui.js?v=1.0.47';
-import { kort } from './quizsamen.js?v=1.0.45';
-import { fotoEl, klein, bewaarFoto, IK } from './quiznet.js?v=1.0.47';
-import { fotoZoek } from './quizfoto.js?v=1.0.18';
-import { speler, ontgrendel, zoek, schoon, wieAlles, YT_RE, ytSec } from './quizgeluid.js?v=1.0.47';
+import { _t } from './i18n.js?v=1.0.129';
+import { h, IC, toast, menu, venster, vraag as zeker, seg, schuif, kies, veld, sorteer, id as nieuwId, klok } from './quizui.js?v=1.0.48';
+import { kort } from './quizsamen.js?v=1.0.46';
+import { fotoEl, klein, bewaarFoto, IK } from './quiznet.js?v=1.0.48';
+import { fotoZoek } from './quizfoto.js?v=1.0.19';
+import { speler, ontgrendel, zoek, schoon, wieAlles, YT_RE, ytSec } from './quizgeluid.js?v=1.0.48';
 export const SOORT = () => ({ meer: _t('Meerkeuze'), waar: _t('Waar of niet waar'), invul: _t('Zelf invullen'), beide: _t('Titel en artiest'), getal: _t('Getal schatten'), volg: _t('Op volgorde zetten'), beeld: _t('Wat zie je?') });
 export const OPT = { basis: 1000, snel: true, min: 50, reeks: true, rp: 100, rm: 500, fout: 0, tijd: 20, namen: 'zelf', laat: true, twijfel: true, mix: false, teams: 0, tn: [], tk: 'zelf' };
 const vid = () => nieuwId(8); export const leeg = (s) => ({ id: vid(), s, v: '', tijd: 0, f: 1, ...(s === 'meer' ? { o: [1, 2, 3, 4].map(() => ({ t: '', g: false })), alle: false } : s === 'waar' ? { g: true } : s === 'invul' || s === 'beide' || s === 'beeld' ? { g: [], ...(s === 'beide' ? { g2: [] } : {}), hl: false, ac: false, le: false, typ: s === 'beeld', ...(s === 'beeld' ? { v: _t('Wat zie je?') } : {}) } : s === 'getal' ? { g: '', m: 0, d: true, e: '' } : { o: ['', '', '', ''], deels: true }) });
