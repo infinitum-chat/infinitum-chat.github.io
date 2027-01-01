@@ -5,7 +5,7 @@ import { h } from './quizui.js?v=1.0.47';
 import { los } from './maydayvlucht.js?v=1.0.4';
 import { INK, RO, CR, BL, GE, GR, OR, PA, TE, RUIT, STAAL, WIT, zet, ell, blok, boog, S, zacht, lijnS } from './maydayinkt.js?v=1.0.0';
 import { geit, poes, prent, hoofd, uiterlijk } from './maydayprent.js?v=1.0.5';
-import { vlam } from './maydaytoestel.js?v=1.0.5';
+import { vlam } from './maydaytoestel.js?v=1.0.6';
 import { klank } from './maydayklank.js?v=1.0.15';
 const TAU = Math.PI * 2, KL = [RO, BL, GE, GR];
 /* de achtergronden: één keer getekend en daarna steeds neergezet */
