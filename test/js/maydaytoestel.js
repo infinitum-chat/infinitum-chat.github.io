@@ -1,7 +1,7 @@
 /* Mayday Madness: de vliegtuigen, met inkt getekend. Elk toestel heeft zijn eigen romp; de tekening is in eigen maten en wordt naar de maat van de wereld gebracht (VLIEG in js/maydayregels.js), met de wielen op y = 0.
    Wat stilstaat (romp, vleugel, stoelen) staat klaar als plaatje in twee lagen; de mensen zitten ertussen. */
 import { STREEP } from './maydayregels.js?v=1.0.4';
-import { heeft } from './maydayvlucht.js?v=1.0.4';
+import { heeft } from './maydayvlucht.js?v=1.0.5';
 import { INK, RO, CR, BL, GE, GR, OR, PA, TE, HOUT, WIT, GRIJS, RUIT, STAAL, don, P as V_, S, lijnS, ell, blok, T, draai, zacht, Doek, zet } from './maydayinkt.js?v=1.0.0';
 import { VERF, PLOEG, uiterlijk, piloot, crew, hoofd, loper, geit, poes, stoel, wielV, icoon } from './maydayprent.js?v=1.0.5';
 const TAU = Math.PI * 2, kalm = matchMedia('(prefers-reduced-motion: reduce)'), DOOD = '#6b7180', G = (v, a, b) => Math.max(a, Math.min(b, v)); void V_;

@@ -1,11 +1,11 @@
 /* Quiz: de makkelijke editor voor een snelle quiz (server pb379, lib/quizsnel379.js). Iedereen maakt op het eigen scherm een paar vragen en daarna speel je ze meteen.
    snelMaak({ z, foto, zet, klaar }) geeft { el, zet(z), stop }; wat je typt gaat vanzelf naar de server, dus als de tijd om is telt wat af is gewoon mee. */
-import { _t } from './i18n.js?v=1.0.128';
-import { h, IC, toast, menu, seg, veld } from './quizui.js?v=1.0.47';
-import { fotoEl, klein, bewaarFoto, IK } from './quiznet.js?v=1.0.47';
-import { fotoZoek } from './quizfoto.js?v=1.0.18';
-import { leeg, mist, vanTot, vanTotKeus, isBeeld, beeldKeus, beeldWoord, beeldVul } from './quizmaak.js?v=1.0.48';
-import { speler, zoek, schoon, wieAlles } from './quizgeluid.js?v=1.0.47';
+import { _t } from './i18n.js?v=1.0.129';
+import { h, IC, toast, menu, seg, veld } from './quizui.js?v=1.0.48';
+import { fotoEl, klein, bewaarFoto, IK } from './quiznet.js?v=1.0.48';
+import { fotoZoek } from './quizfoto.js?v=1.0.19';
+import { leeg, mist, vanTot, vanTotKeus, isBeeld, beeldKeus, beeldWoord, beeldVul } from './quizmaak.js?v=1.0.49';
+import { speler, zoek, schoon, wieAlles } from './quizgeluid.js?v=1.0.48';
 
 /* ideeën: [soort, vraag, antwoorden?]. '*' = de namen van de spelers */
 const IDEE = () => [

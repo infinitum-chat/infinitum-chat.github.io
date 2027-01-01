@@ -1,5 +1,5 @@
-import { _t, _x } from './i18n.js?v=1.0.128';
-import { EIGEN, createPagina, eigenIc, zetInst, inst } from './spellen.js?v=1.0.41';
+import { _t, _x } from './i18n.js?v=1.0.129';
+import { EIGEN, createPagina, eigenIc, zetInst, inst } from './spellen.js?v=1.0.42';
 import { plaat } from './maydaykaart.js?v=1.0.1';
 /* Het tabblad Games (pb377): Quiz, Tag (pb394) en Mayday Madness (pb412). Elk spel is een eigen pagina (games/quiz/, games/tag/ en games/mayday/); in de app staat die in een vak, zodat bellen
    en meldingen gewoon doorlopen. Dat vak praat met de server via __infQuiz hieronder, want de app is al ingelogd.

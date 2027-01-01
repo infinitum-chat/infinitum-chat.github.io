@@ -1,5 +1,5 @@
 /* Mayday Madness: alles in de wereld om het vliegtuig heen, met inkt: huizen, bomen, wolken, de verte per bestemming, en wat je in de lucht tegenkomt. Eigen tekeningen. */
-import { los } from './maydayvlucht.js?v=1.0.4';
+import { los } from './maydayvlucht.js?v=1.0.5';
 import { INK, RO, CR, BL, GE, GR, OR, PA, TE, HOUT, WIT, RUIT, STAAL, ROZE, don, meng, S, lijnS, ell, boog, blok, draai, zacht, zet } from './maydayinkt.js?v=1.0.0';
 const TAU = Math.PI * 2; export const H = (a, b, c) => los(a | 0, b | 0, c | 0);
 /* elke streek zijn eigen lucht (l, met twee ringen om de zon) en zijn eigen land */
