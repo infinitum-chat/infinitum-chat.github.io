@@ -3943,6 +3943,7 @@ globalThis.__INF_EN = Object.assign(Object.create(null), {
 "Je koos \"iets anders\": leg dat uit bij de opmerking (minimaal 10 tekens).":"You chose \"something else\": explain it in the note (at least 10 characters).",
 "Je koos 'iets anders': leg dat uit bij de opmerking (minimaal 10 tekens).":"You chose 'something else': explain it in the note (at least 10 characters).",
 "Je kopie is gewist.":"Your copy is deleted.",
+"Je kreeg {0} munten voor deze vlucht.":"You got {0} coins for this flight.",
 "Je kreeg ✦ {0} Sparks voor dit idee.":"You got ✦ {0} Sparks for this idea.",
 "Je krijgt alle {0} items":"You get all {0} items",
 "Je krijgt dan geen munten voor deze vlucht.":"You won't get any coins for this flight.",

@@ -1,19 +1,19 @@
 /* Mayday Madness (/games/mayday): begin, hangar, vlucht kiezen, lobby en uitslag. Het vliegen zelf: js/maydayspeel.js. In de app staat dit in een vak op het tabblad Games, los geopend is het een eigen pagina.
    Met een account staat je spaarpot op de server (pb412), zonder account alleen op dit apparaat. */
-import { _t } from './i18n.js?v=1.0.126';
-import { h, toast, venster, vraag, menu, seg, schuif, veld, ls, telOp, confetti } from './quizui.js?v=1.0.45';
-import { api, begin, brug, IK, Lijn } from './tagnet.js?v=1.0.29';
+import { _t } from './i18n.js?v=1.0.127';
+import { h, toast, venster, vraag, menu, seg, schuif, veld, ls, telOp, confetti } from './quizui.js?v=1.0.46';
+import { api, begin, brug, IK, Lijn } from './tagnet.js?v=1.0.30';
 import { VLIEG, vlieg, UP, UPMAX, upPrijs, DEEL, VOOR, PRIJS, MAXINV, VELD, STREEP, PREST, HOED, KLEED, POPN, POP0, ROBIN0, heeftKast, netP, koop, verwerk, dagScore, dagVan, dagO, lesO, startO, keus, open as openV } from './maydayregels.js?v=1.0.3';
 import { Wereld, uitslag, deelVan, EINDELOOS } from './maydayvlucht.js?v=1.0.3';
 import { Beeld, icS, plaatje } from './maydayteken.js?v=1.0.6';
 import { VERF, HUIDK, HAARK, OOGK, prent, hoofd, loper, popje, crew, uiterlijk as mens } from './maydayprent.js?v=1.0.4';
 import { RO, CR, GE, WIT, BL, TE, blok, zet, kaders, korrel } from './maydayinkt.js?v=1.0.0';
-import { Vlucht, sterEl } from './maydayspeel.js?v=1.0.13';
-import { VN, VU, UN, DN, VE, MO, MU, PR, RG, CRW, OP, HN, KN } from './maydaytekst.js?v=1.0.13';
-import { klank } from './maydayklank.js?v=1.0.13';
-import { muziek } from './maydaymuziek.js?v=1.0.10';
+import { Vlucht, sterEl } from './maydayspeel.js?v=1.0.14';
+import { VN, VU, UN, DN, VE, MO, MU, PR, RG, CRW, OP, HN, KN } from './maydaytekst.js?v=1.0.14';
+import { klank } from './maydayklank.js?v=1.0.14';
+import { muziek } from './maydaymuziek.js?v=1.0.11';
 import { tafereel, titel, beeldOk } from './maydaykaart.js?v=1.0.1';
-import { geluidRij } from './tagspeel.js?v=1.0.32';
+import { geluidRij } from './tagspeel.js?v=1.0.33';
 /* op een telefoon staat het spel in een vak dat altijd ligt (js/maydaystart.js) */
 const SCHIL = (() => { try { return parent !== window ? parent.__mmSchil || null : null; } catch { return null; } })();
 const wortel = document.getElementById('mayday'), SP = 'infinitum-mayday', OPT = 'infinitum-mayday-keus', NM = 'infinitum-tag-naam', ZK = 'infinitum-mayday-z'; let P = netP(null), scherm = '', potje = null, lijn = null, l = null, vl = '', start_ = false, lobbyEl = null, binnen = 0, dag = null;
@@ -147,8 +147,14 @@ function slot_(S) {
 }
 /* grote letters die een beetje scheef staan */
 const letters = (t) => h('h1', { class: 'mm-gr', 'aria-label': t }, [...t].map((x, i) => h('span', { 'aria-hidden': 'true', style: `--d:${[-4, 3, -2, 5, -3, 2, -5][i % 7]}deg;--y:${[2, -3, 1, -2, 3, 0, -1][i % 7]}px`, text: x })));
+const metZijn = (S, u) => Object.assign(u, { samen: Object.keys(S.crew).length > 1 ? 1 : 0, deel: deelVan(S, lijn.z.pid), gast: S.o.van === lijn.z.pid ? 0 : 1 });
+/* samen in een eindeloze vlucht zelf stoppen: eerst de landingen die je al haalde uitbetalen, dan pas uit de lobby. De rest vliegt door */
+async function stapUit(S) {
+  if (S && lijn && EINDELOOS(S.o) && S.land.length) { const u = metZijn(S, uitslag(S)); try { let m; if (IK.uid) { const x = await api('klaar', { id: vl, u, ...lijn.z }); zetP(x.p); m = x.r.munt; } else { const p = netP(P); m = verwerk(p, u, Math.max(1, S.t), Date.now()).munt; zetP(p); } toast(_t('Je kreeg {0} munten voor deze vlucht.', get_(m))); } catch (e) { toast(e.message); } }
+  weg();
+}
 async function afloop(S, id, nog) {
-  leeg(); scherm = 'uitslag'; muziek.speel('menu'); const samen = !!lijn; if (samen) { gedaan = id; lobbyOpen(); } const u = uitslag(S), D = S.land[S.land.length - 1]; if (samen) { u.samen = Object.keys(S.crew).length > 1 ? 1 : 0; u.deel = deelVan(S, lijn.z.pid); u.gast = S.o.van === lijn.z.pid ? 0 : 1; } if (S.o.soort === 'dag') u.gast = 1; const vak = h('section', { class: 'mm-pap mm-uitslag' }, h('p', { class: 'uitleg', text: _t('Even rekenen…') })); wortel.replaceChildren(slot_(S), h('main', { class: 'mm-uitw' }, vak)); const van = scherm, was = P.m; let r, punt = 0;
+  leeg(); scherm = 'uitslag'; muziek.speel('menu'); const samen = !!lijn; if (samen) { gedaan = id; lobbyOpen(); } const u = uitslag(S), D = S.land[S.land.length - 1]; if (samen) metZijn(S, u); if (S.o.soort === 'dag') u.gast = 1; const vak = h('section', { class: 'mm-pap mm-uitslag' }, h('p', { class: 'uitleg', text: _t('Even rekenen…') })); wortel.replaceChildren(slot_(S), h('main', { class: 'mm-uitw' }, vak)); const van = scherm, was = P.m; let r, punt = 0;
   const reken = async () => { if (IK.uid && (id || samen)) { const x = await api('klaar', { id, u, ...(samen ? lijn.z : {}) }); zetP(x.p); r = x.r; punt = x.dag?.s || 0; if (x.dag) dag = null; } else { const p = netP(P); r = verwerk(p, u, Math.max(1, S.t), Date.now()); if (S.o.soort === 'dag') { const d = dagVan(Date.now()); punt = dagScore(u); if (p.dag.d !== d || p.dag.s < punt) p.dag = { d, s: punt }; } zetP(p); } }; try { await reken(); } catch (e) { vak.replaceChildren(h('h2', { text: _t('Opslaan lukt nu niet') }), h('p', { text: e.message }), h('div', { class: 'tg-kn' }, knop(_t('Opnieuw proberen'), async () => { await reken(); if (scherm === van) toon(); }, 'hoofd'), knop(_t('Naar het begin'), () => (samen ? weg() : thuis()), 'stil'))); return; } if (scherm !== van || !vak.isConnected) return; toon();
   function toon() {
     const c = S.fase === 'crash', T = RG(), Q = PR(), tot = h('b', { text: '0' }), rijen = h('div', { class: 'mm-regels' }, r.regels.map(([k, n]) => h('p', { class: n < 0 ? 'min' : '' }, h('span', { text: T[k] || k }), h('b', { text: (n > 0 ? '+' : '−') + get_(Math.abs(n)) }))));
@@ -171,8 +177,8 @@ function lobbyOpen() { clearTimeout(openT); const id = gedaan; openT = setTimeou
 const stijgOp = async (o) => { clearTimeout(openT); try { return await api('start', o); } catch (e) { if (l?.st === 'spel' && l.vl?.id === gedaan) lobbyOpen(); throw e; } };
 function opLobby(n, was) {
   l = n; if (was) { if (n.ps.length > was.ps.length) klank('ding'); if (was.host !== n.host) { const p = n.ps.find((x) => x.id === n.host), m = n.host === lijn.z.pid ? _t('Jij bent nu de host.') : _t('{0} is nu de host.', p?.n || ''); if (potje) potje.roep(m); else toast(m); } }
-  if (n.st === 'spel' && n.vl) { if (n.vl.id !== vl) { vl = n.vl.id; klaarPotje(); leeg(); scherm = 'spel'; vol(true); muziek.speel('vlucht'); document.body.classList.add('speelt'); document.querySelectorAll('dialog[open]').forEach((d) => d.remove()); const id = vl, klaar = (S) => { klaarPotje(); afloop(S, id); }; potje = new Vlucht({ doos: wortel, ik: lijn.z.pid, lijn, l: () => l, o: () => l.vl.o, uiterlijk: (S) => ({ k: S.o.k, nm: S.o.nm }), klaar, weg }); if (start_ && lijn.ikHost) potje.begin(); else potje.lobby(n); start_ = false; window.focus(); } else if (potje) potje.lobby(n); else { if (n.vl.id === gedaan && was && was.host !== n.host) lobbyOpen(); if (scherm === 'lobby') lobby(); } return; }
-  if (potje?.S) { const p = potje; if (['klaar', 'crash'].includes(p.S.fase)) return; setTimeout(() => { if (potje === p && !p.eind && l?.st !== 'spel') { klaarPotje(); lobby(); } }, 4000); return; }   // jouw uitslag komt er zo aan
+  if (n.st === 'spel' && n.vl) { if (n.vl.id !== vl) { vl = n.vl.id; klaarPotje(); leeg(); scherm = 'spel'; vol(true); muziek.speel('vlucht'); document.body.classList.add('speelt'); document.querySelectorAll('dialog[open]').forEach((d) => d.remove()); const id = vl, klaar = (S) => { klaarPotje(); afloop(S, id); }; potje = new Vlucht({ doos: wortel, ik: lijn.z.pid, lijn, l: () => l, o: () => l.vl.o, uiterlijk: (S) => ({ k: S.o.k, nm: S.o.nm }), klaar, weg: stapUit }); if (start_ && lijn.ikHost) potje.begin(); else potje.lobby(n); start_ = false; window.focus(); } else if (potje) potje.lobby(n); else { if (n.vl.id === gedaan && was && was.host !== n.host) lobbyOpen(); if (scherm === 'lobby') lobby(); } return; }
+  if (potje?.S) { const p = potje; if (['klaar', 'crash'].includes(p.S.fase)) return; setTimeout(() => { if (potje === p && !p.eind && l?.st !== 'spel') { klaarPotje(); if (p.S.land.length) afloop(p.S, vl); else lobby(); } }, 4000); return; }   // jouw uitslag komt er zo aan
   if (potje) klaarPotje(); if (scherm !== 'uitslag' && scherm !== 'pop') lobby();
 }
 
