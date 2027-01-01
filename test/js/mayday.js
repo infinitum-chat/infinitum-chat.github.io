@@ -8,7 +8,7 @@ import { Wereld, uitslag, deelVan, EINDELOOS, vluchtSec } from './maydayvlucht.j
 import { Beeld, icS, plaatje } from './maydayteken.js?v=1.0.9';
 import { VERF, HUIDK, HAARK, OOGK, prent, hoofd, loper, popje, crew, uiterlijk as mens } from './maydayprent.js?v=1.0.5';
 import { RO, CR, GE, WIT, BL, TE, blok, zet, kaders, korrel } from './maydayinkt.js?v=1.0.0';
-import { Vlucht, sterEl } from './maydayspeel.js?v=1.0.17';
+import { Vlucht, sterEl } from './maydayspeel.js?v=1.0.18';
 import { VN, VU, UN, DN, VE, MO, MU, PR, RG, CRW, OP, HN, KN } from './maydaytekst.js?v=1.0.15';
 import { klank } from './maydayklank.js?v=1.0.15';
 import { muziek } from './maydaymuziek.js?v=1.0.12';
