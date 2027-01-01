@@ -125,6 +125,9 @@ export function createForum(D) {
   /* ---------- meldingen (reacties op posts die je volgt) ---------- */
   // notes = [{ id, sid, cid, pid }] uit notifications (type forum); de app geeft ze door met setNotes
   const notesOf = (sid, cid, pid) => FO.notes.filter(n => (!sid || n.sid === sid) && (!cid || n.cid === cid) && (!pid || n.pid === pid));
+  const telt = (n) => !D.kanOpen || D.kanOpen(n.sid, n.cid);   // een kanaal dat weg is of waar je niet meer in mag: niet meetellen
+  /* meldingen over posts die niet meer bestaan kun je nooit openen: weg ermee */
+  function clearGone(v) { const ids = notesOf(v.sid, v.cid).filter((n) => !v.posts.has(n.pid)).map((n) => n.id); if (!ids.length) return; FO.notes = FO.notes.filter((n) => !ids.includes(n.id)); D.clearNotes?.(ids); D.onChange?.(); }
   const viewing = (sid, cid, pid) => { const v = FO.view; return !!v && v.sid === sid && v.cid === cid && v.sel === pid && !!v.el?.isConnected && (D.isVisible ? D.isVisible() : true); };
   function clearSeenNotes() {
     const v = FO.view; if (!v || !v.sel || v.sel === 'new' || !(D.isVisible ? D.isVisible() : true)) return;
@@ -252,7 +255,7 @@ export function createForum(D) {
         if (c.type === 'removed') v.posts.delete(c.doc.id);
         else { const d = c.doc.data(); v.posts.set(c.doc.id, { id: c.doc.id, ...d, reactions: obj(d.reactions) || {} }); }
       }
-      v.primed = true; v.err = '';
+      v.primed = true; v.err = ''; if (v.posts.size < 300) setTimeout(() => { if (FO.view === v) clearGone(v); }, 1500);   // even wachten: een gloednieuwe post kan nog onderweg zijn
       if (v.sel && v.sel !== 'new' && !v.posts.has(v.sel)) { if (v.deleting !== v.sel) toast(_t('Deze post is verwijderd.')); select(null); }
       paint();
     }, (e) => { if (FO.view !== v) return; v.primed = true; v.err = fbErr(e); paint(); });
@@ -500,8 +503,8 @@ export function createForum(D) {
 
   return {
     open, close, setNotes,
-    unread: (sid, cid) => notesOf(sid, cid).length,
-    unreadAll: () => FO.notes.length,
+    unread: (sid, cid) => notesOf(sid, cid).filter(telt).length,
+    unreadAll: () => FO.notes.filter(telt).length,
     // v1.2.2: alle meldingen van één server weg (Alles als gelezen markeren)
     clearServer: (sid) => { const ids = notesOf(sid).map(n => n.id); if (!ids.length) return; FO.notes = FO.notes.filter(n => !ids.includes(n.id)); D.clearNotes?.(ids); D.onChange?.(); },
     viewing,
