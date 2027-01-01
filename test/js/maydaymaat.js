@@ -1,7 +1,7 @@
 /* Mayday Madness: de cabine en wie erin loopt. Alleen rekenen, geen scherm (tekenen: js/maydaycabine.js).
    plan() = waar alles staat, in passen van links (staart) naar rechts (neus). Loper = iemand die loopt en iets doet. Maat = de medespeler van de computer als je alleen speelt: die vliegt, of die helpt en repareert. */
-import { G, doe, heeft, hoogte, vanzelf, WENS, DEELVAN, PAX } from './maydayvlucht.js?v=1.0.2';
-import { vlieg } from './maydayregels.js?v=1.0.2';
+import { G, doe, heeft, hoogte, vanzelf, WENS, DEELVAN, PAX } from './maydayvlucht.js?v=1.0.3';
+import { vlieg } from './maydayregels.js?v=1.0.3';
 export const MAAT = 'maat', STEEK = 3.2;
 const bak = new Map();
 export function plan(o) {

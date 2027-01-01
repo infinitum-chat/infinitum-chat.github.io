@@ -1,5 +1,5 @@
 /* Mayday Madness: de mensen, de dieren en alle kleine prentjes, getekend met inkt (js/maydayinkt.js). Alles is eigen werk. */
-import { HOED, KLEED, POP0 } from './maydayregels.js?v=1.0.2';
+import { HOED, KLEED, POP0 } from './maydayregels.js?v=1.0.3';
 import { INK, RO, CR, BL, GE, GR, OR, PA, TE, HOUT, WIT, GRIJS, RUIT, STAAL, ROZE, don, meng, P, S, lijnS, ell, boog, blok, T, draai, zacht, Doek, maak, zet } from './maydayinkt.js?v=1.0.0';
 /* de tien kleuren voor je vliegtuig, en de petten van de ploeg */
 export const VERF = [CR, GE, RO, BL, GR, PA, ROZE, '#33416b', OR, '#4fa39c'], PLOEG = [GE, BL, PA, GR];

@@ -1,18 +1,18 @@
 /* Mayday Madness: het speelscherm. Alleen of samen: de host rekent de vlucht uit (js/maydayvlucht.js) en stuurt hem naar de anderen; gaat de host weg, dan rekent de volgende door met wat hij het laatst kreeg.
    Berichten: f = alles (af en toe, en meteen als er iets gebeurt), s = alleen de getallen (vaak; c = waar iedereen loopt), i = besturing van wie vliegt, p = waar ik loop (e = welk dek), c = een opdracht, hoi = stuur mij alles.
    Wie vliegt ziet het vliegtuig van buiten, de rest loopt door de cabine (js/maydaycabine.js). Alleen: a.rol 'pil' of 'stew', de computer doet het andere (js/maydaymaat.js). */
-import { _t } from './i18n.js?v=1.0.125';
-import { h, venster, toast, vraag, ls } from './quizui.js?v=1.0.44';
-import { G, DT, Wereld, nieuw, stap, doe, ploeg, heeft, hoogte, schaal, vsNu, repPrijs, probleem, KLUS, DEELVAN, WENS, EINDELOOS, PAX } from './maydayvlucht.js?v=1.0.2';
-import { vlieg, PRIJS, DEEL, VOOR, sterren } from './maydayregels.js?v=1.0.2';
-import { Beeld, radar, icS, PLOEG } from './maydayteken.js?v=1.0.5';
-import { prent, hoofd, crew } from './maydayprent.js?v=1.0.3';
-import { klus, UITLEG } from './maydayklus.js?v=1.0.12';
-import { meld, PN, DN, WN, VE, VN } from './maydaytekst.js?v=1.0.12';
-import { Cabine } from './maydaycabine.js?v=1.0.2';
-import { Maat, MAAT, bezet, plan, buiten, rustig } from './maydaymaat.js?v=1.0.2';
-import { klank, stuk, bots, roepOm, Motor } from './maydayklank.js?v=1.0.12';
-import { muziek } from './maydaymuziek.js?v=1.0.9';
+import { _t } from './i18n.js?v=1.0.126';
+import { h, venster, toast, vraag, ls } from './quizui.js?v=1.0.45';
+import { G, DT, Wereld, nieuw, stap, doe, ploeg, heeft, hoogte, schaal, vsNu, repPrijs, probleem, KLUS, DEELVAN, WENS, EINDELOOS, PAX } from './maydayvlucht.js?v=1.0.3';
+import { vlieg, PRIJS, DEEL, VOOR, sterren } from './maydayregels.js?v=1.0.3';
+import { Beeld, radar, icS, PLOEG } from './maydayteken.js?v=1.0.6';
+import { prent, hoofd, crew } from './maydayprent.js?v=1.0.4';
+import { klus, UITLEG } from './maydayklus.js?v=1.0.13';
+import { meld, PN, DN, WN, VE, VN } from './maydaytekst.js?v=1.0.13';
+import { Cabine } from './maydaycabine.js?v=1.0.3';
+import { Maat, MAAT, bezet, plan, buiten, rustig } from './maydaymaat.js?v=1.0.3';
+import { klank, stuk, bots, roepOm, Motor } from './maydayklank.js?v=1.0.13';
+import { muziek } from './maydaymuziek.js?v=1.0.10';
 const NUM = ['t', 'x', 'y', 'vx', 'vy', 'th', 'z', 'vz', 'brand', 'romp', 'thr', 'gr', 'g', 'on'], VAST = ['fl', 'gw', 'grond', 'ijs', 'pw', 'cel', 'rem', 'over', 'eid', 'wx', 'wat'], KIJK = ['door', 'buiten', 'boven'];
 const raakt = () => { if (matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && !matchMedia('(hover: hover) and (pointer: fine)').matches)) document.body.classList.add('raakt'); return document.body.classList.contains('raakt'); };
 /* de opdrachten: icoon, en wat je telt */
@@ -117,7 +117,7 @@ export class Vlucht {
   bestel(kies) {
     const S = this.S; if (!S || S.fase !== 'vlucht' || S.o.soort === 'les' || S.o.soort === 'dag' || document.querySelector('dialog[open]')) return; const lijst = h('div', { class: 'mv-best' }), geld = h('p', { class: 'mv-geld' }), N = DN(), verf = () => { const m = S.o.munt - this.S.uitg - this.S.rk; geld.replaceChildren(h('span', { html: icS('munt') }), h('b', { text: String(m) }), ' ', _t('munten')); lijst.replaceChildren(...(kies ? [kies] : Object.keys(PAX(S.o) ? { ...DEEL, ...VOOR } : DEEL)).map((k) => { const a = Math.round(PRIJS[k] * 1.5), b = Math.round(PRIJS[k] * .8); return h('div', { class: 'mv-br' }, h('span', { html: icS(k, 1) }), h('span', {}, h('b', { text: N[k] }), h('small', { text: _t('Je hebt er {0}', this.S.inv[k] || 0) })), h('button', { class: 'kn klein hoofd', type: 'button', disabled: m < a || !!this.S.mee || !!this.S.grond, onclick: () => { this.zeg({ a: 'bestel', k, nu: 1 }); v.dicht(); }, title: _t('Een drone brengt het nu') }, h('i', { html: icS('drone') }), String(a)), h('button', { class: 'kn klein', type: 'button', disabled: m < b, onclick: () => { this.zeg({ a: 'bestel', k }); setTimeout(verf, 160); }, title: _t('Ligt klaar op het volgende vliegveld') }, h('i', { html: icS('baan') }), String(b))); })); }, v = venster(_t('Bestellen'), [geld, h('p', { class: 'uitleg', text: _t('Rood: een drone brengt het nu, vlieg er dan rustig naast. Wit: goedkoper, het ligt klaar op het volgende vliegveld.') }), lijst], [[_t('Klaar'), null, 'stil']]); verf();
   }
-  async menu() { if (document.querySelector('dialog[open]')) return; const solo = !this.a.lijn; if (solo) { this.pauze = true; muziek.zacht(true); } const { geluidRij } = await import('./tagspeel.js?v=1.0.31'), v = venster(solo ? _t('Pauze') : _t('Menu'), [geluidRij(() => klank('goed')), this.uitleg()].filter(Boolean), [[_t('Vlucht stoppen'), async () => { v.dicht(); if (await vraag(_t('Vlucht stoppen?'), EINDELOOS(this.S.o) && this.S.land.length ? _t('Je krijgt de munten van de landingen die je al haalde.') : _t('Je krijgt dan geen munten voor deze vlucht.'), _t('Stoppen'))) this.a.weg(this.S); }, 'stil'], [_t('Verder vliegen'), null, 'hoofd']], { dicht: () => { this.pauze = false; muziek.zacht(false); this.v = performance.now(); this.t.clear(); } }); }
+  async menu() { if (document.querySelector('dialog[open]')) return; const solo = !this.a.lijn; if (solo) { this.pauze = true; muziek.zacht(true); } const { geluidRij } = await import('./tagspeel.js?v=1.0.32'), v = venster(solo ? _t('Pauze') : _t('Menu'), [geluidRij(() => klank('goed')), this.uitleg()].filter(Boolean), [[_t('Vlucht stoppen'), async () => { v.dicht(); if (await vraag(_t('Vlucht stoppen?'), EINDELOOS(this.S.o) && this.S.land.length ? _t('Je krijgt de munten van de landingen die je al haalde.') : _t('Je krijgt dan geen munten voor deze vlucht.'), _t('Stoppen'))) this.a.weg(this.S); }, 'stil'], [_t('Verder vliegen'), null, 'hoofd']], { dicht: () => { this.pauze = false; muziek.zacht(false); this.v = performance.now(); this.t.clear(); } }); }
   uitleg() { const o = this.S.o, l = this.cab ? [['← →', _t('Lopen')], [_t('Spatie'), _t('Helpen, pakken of repareren')], ['1 – 9', _t('Naar een probleem lopen')], PAX(o) ? ['C', _t('Naar wie het langst wacht')] : null, ['T', _t('Zwaaien of lachen')]].filter(Boolean) : [['↑ ↓', _t('Omhoog en omlaag')], ['← →', _t('Minder en meer gas')], o.mo === 'echt' ? ['Q E', _t('Roer naar links en rechts')] : null, this.E.wiel.hidden ? null : ['G', _t('Wielen in en uit')], this.E.klep.hidden ? null : ['F', _t('Kleppen')], [_t('Spatie'), _t('Remmen op de baan')], this.E.taak.hidden ? null : [_t('Spatie'), this.E.taak.getAttribute('aria-label')], ['1 – 9', _t('Een probleem repareren')], PAX(o) ? ['C', _t('Help wie het langst wacht')] : null, ['V', _t('Ander beeld')]].filter(Boolean); return h('div', { class: 'mv-toets' }, l.map(([k, t]) => h('p', {}, h('kbd', { text: k }), t))); }
   /* ---------- tussen twee vluchten ---------- */
   stopScherm() {

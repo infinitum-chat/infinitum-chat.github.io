@@ -1,19 +1,19 @@
 /* Mayday Madness (/games/mayday): begin, hangar, vlucht kiezen, lobby en uitslag. Het vliegen zelf: js/maydayspeel.js. In de app staat dit in een vak op het tabblad Games, los geopend is het een eigen pagina.
    Met een account staat je spaarpot op de server (pb412), zonder account alleen op dit apparaat. */
-import { _t } from './i18n.js?v=1.0.125';
-import { h, toast, venster, vraag, menu, seg, schuif, veld, ls, telOp, confetti } from './quizui.js?v=1.0.44';
-import { api, begin, brug, IK, Lijn } from './tagnet.js?v=1.0.28';
-import { VLIEG, vlieg, UP, UPMAX, upPrijs, DEEL, VOOR, PRIJS, MAXINV, VELD, STREEP, PREST, HOED, KLEED, POPN, POP0, ROBIN0, heeftKast, netP, koop, verwerk, dagScore, dagVan, dagO, lesO, startO, keus, open as openV } from './maydayregels.js?v=1.0.2';
-import { Wereld, uitslag, deelVan, EINDELOOS } from './maydayvlucht.js?v=1.0.2';
-import { Beeld, icS, plaatje } from './maydayteken.js?v=1.0.5';
-import { VERF, HUIDK, HAARK, OOGK, prent, hoofd, loper, popje, crew, uiterlijk as mens } from './maydayprent.js?v=1.0.3';
+import { _t } from './i18n.js?v=1.0.126';
+import { h, toast, venster, vraag, menu, seg, schuif, veld, ls, telOp, confetti } from './quizui.js?v=1.0.45';
+import { api, begin, brug, IK, Lijn } from './tagnet.js?v=1.0.29';
+import { VLIEG, vlieg, UP, UPMAX, upPrijs, DEEL, VOOR, PRIJS, MAXINV, VELD, STREEP, PREST, HOED, KLEED, POPN, POP0, ROBIN0, heeftKast, netP, koop, verwerk, dagScore, dagVan, dagO, lesO, startO, keus, open as openV } from './maydayregels.js?v=1.0.3';
+import { Wereld, uitslag, deelVan, EINDELOOS } from './maydayvlucht.js?v=1.0.3';
+import { Beeld, icS, plaatje } from './maydayteken.js?v=1.0.6';
+import { VERF, HUIDK, HAARK, OOGK, prent, hoofd, loper, popje, crew, uiterlijk as mens } from './maydayprent.js?v=1.0.4';
 import { RO, CR, GE, WIT, BL, TE, blok, zet, kaders, korrel } from './maydayinkt.js?v=1.0.0';
-import { Vlucht, sterEl } from './maydayspeel.js?v=1.0.12';
-import { VN, VU, UN, DN, VE, MO, MU, PR, RG, CRW, OP, HN, KN } from './maydaytekst.js?v=1.0.12';
-import { klank } from './maydayklank.js?v=1.0.12';
-import { muziek } from './maydaymuziek.js?v=1.0.9';
+import { Vlucht, sterEl } from './maydayspeel.js?v=1.0.13';
+import { VN, VU, UN, DN, VE, MO, MU, PR, RG, CRW, OP, HN, KN } from './maydaytekst.js?v=1.0.13';
+import { klank } from './maydayklank.js?v=1.0.13';
+import { muziek } from './maydaymuziek.js?v=1.0.10';
 import { tafereel, titel, beeldOk } from './maydaykaart.js?v=1.0.1';
-import { geluidRij } from './tagspeel.js?v=1.0.31';
+import { geluidRij } from './tagspeel.js?v=1.0.32';
 /* op een telefoon staat het spel in een vak dat altijd ligt (js/maydaystart.js) */
 const SCHIL = (() => { try { return parent !== window ? parent.__mmSchil || null : null; } catch { return null; } })();
 const wortel = document.getElementById('mayday'), SP = 'infinitum-mayday', OPT = 'infinitum-mayday-keus', NM = 'infinitum-tag-naam', ZK = 'infinitum-mayday-z'; let P = netP(null), scherm = '', potje = null, lijn = null, l = null, vl = '', start_ = false, lobbyEl = null, binnen = 0, dag = null;
@@ -154,7 +154,7 @@ async function afloop(S, id, nog) {
     const c = S.fase === 'crash', T = RG(), Q = PR(), tot = h('b', { text: '0' }), rijen = h('div', { class: 'mm-regels' }, r.regels.map(([k, n]) => h('p', { class: n < 0 ? 'min' : '' }, h('span', { text: T[k] || k }), h('b', { text: (n > 0 ? '+' : '−') + get_(Math.abs(n)) }))));
     const wat = S.o.soort === 'les' ? (c ? _t('Oeps! Probeer het nog een keer.') : _t('Goed gedaan, je kunt vliegen!')) : c ? CRW()[S.ev.filter((e) => e[1] === 'crash').pop()?.[2]] || CRW().hard : S.o.soort === 'over' ? (S.land.length === 1 ? _t('1 landing gehaald') : _t('{0} landingen gehaald', S.land.length)) : S.o.soort === 'eind' ? _t('{0} minuten gevlogen', Math.floor(S.t / 60)) : D?.ng ? (D.vl > .999 ? _t('Noodlanding gelukt, en iedereen is veilig!') : _t('Noodlanding gelukt, maar niet iedereen kwam er op tijd uit.')) : D?.nood ? _t('Een noodlanding, maar iedereen is veilig.') : S.o.kl ? _t('{0} van de {1} gelukt.', S.tk || 0, S.tkn || S.tk || 0) + ' ' + OP()[vlieg(S.o.v).taak]?.[0] : _t('Welkom in {0}!', VE()[S.o.doel]);
     const host = !samen || lijn.ikHost, kn = samen ? h('div', { class: 'tg-kn' }, host ? knop(_t('Nog een keer'), () => stijgOp(lijn.z), 'hoofd groot') : null, knop(_t('Naar de lobby'), () => lobby(), host ? '' : 'hoofd groot')) : h('div', { class: 'tg-kn' }, knop(S.o.soort === 'les' && !c ? _t('Vliegen') : _t('Nog een keer'), S.o.soort === 'les' && !c ? kiezen : nog, 'hoofd groot'), S.o.soort === 'les' ? null : knop(_t('Hangar'), () => hangar()), knop(_t('Klaar'), thuis, 'stil'));
-    vak.classList.toggle('crash', c); vak.replaceChildren(...[letters(c ? _t('Crash!') : _t('Geland!')), S.land.length ? sterEl(r.ster, 'groot') : null, h('p', { class: 'mm-wat', text: wat }), c ? h('p', { class: 'uitleg', text: S.o.soort === 'les' ? '' : _t('Iedereen is op tijd uitgestapt. Je houdt je vliegtuig.') }) : null, S.o.soort === 'dag' ? h('p', { class: 'mm-punt' }, h('strong', { text: punt }), ' ', _t('punten')) : null, D && S.land.length === 1 && S.o.soort !== 'les' ? cijfers(D, S) : null, r.regels.length ? rijen : null, S.o.soort === 'les' && !r.munt ? null : h('div', { class: 'mm-tot' }, h('span', { text: _t('Verdiend') }), h('i', { html: icS('munt') }), tot), ...r.nieuw.map((k) => h('div', { class: 'mm-nieuw' }, h('i', { html: icS('ster') }), h('span', {}, h('b', { text: Q[k][0] }), h('small', { text: Q[k][1] })))), kn].filter(Boolean)); telOp(tot, 0, r.munt, 900); if (r.ster >= 4 || r.nieuw.length) confetti(90); if (r.munt) klank('munt'); void was;
+    vak.classList.toggle('crash', c); vak.replaceChildren(...[letters(c ? _t('Crash!') : _t('Geland!')), S.land.length ? sterEl(r.ster, 'groot') : null, h('p', { class: 'mm-wat', text: wat }), c ? h('p', { class: 'uitleg', text: S.o.soort === 'les' ? '' : _t('Iedereen is op tijd uitgestapt. Je houdt je vliegtuig.') }) : null, S.o.soort === 'dag' ? h('p', { class: 'mm-punt' }, h('strong', { text: punt }), ' ', _t('punten')) : null, D && S.land.length === 1 && S.o.soort !== 'les' ? cijfers(D, S) : null, r.regels.length ? rijen : null, S.o.soort === 'les' && !r.munt ? null : h('div', { class: 'mm-tot' }, h('span', { text: _t('Verdiend') }), h('i', { html: icS('munt') }), tot), r.op ? h('p', { class: 'uitleg mm-op', text: _t('Je gebruikte voor {0} munten aan spullen.', get_(r.op)) }) : null, ...r.nieuw.map((k) => h('div', { class: 'mm-nieuw' }, h('i', { html: icS('ster') }), h('span', {}, h('b', { text: Q[k][0] }), h('small', { text: Q[k][1] })))), kn].filter(Boolean)); telOp(tot, 0, r.munt, 900); if (r.ster >= 4 || r.nieuw.length) confetti(90); if (r.munt) klank('munt'); void was;
   }
 }
 const cijfers = (d, S) => h('div', { class: 'mm-cijf' }, (d.ng ? [[_t('Zachtheid'), 1 - Math.min(1, Math.max(0, (d.vy - 14) / 46))], S.pas.length ? [_t('Iedereen eruit'), d.vl ?? 1] : null] : [[_t('Zachtheid'), d.nood ? 0 : 1 - Math.min(1, Math.max(0, (d.vy - 9) / 38))], [_t('Midden van de baan'), d.nood ? 0 : d.mid], [_t('Op tijd'), d.tijd ?? 1]]).concat([ [_t('Weinig schade'), d.romp / 100], S.o.la === 'pax' ? [_t('Passagiers'), (d.tv || 0) / 100] : null]).filter(Boolean).map(([t, n]) => h('div', { class: 'mm-eig' }, h('small', { text: t }), h('u', {}, h('i', { style: `width:${Math.round(n * 100)}%` })))));
@@ -206,7 +206,7 @@ async function uitnodiging(code, g) {
 addEventListener('pagehide', () => { if (brug) lijn?.even(); else lijn?.verlaat(); });
 (async () => {
   if (brug) document.documentElement.dataset.app = '1'; const q = new URLSearchParams(location.search), code = String(q.get('code') || '').replace(/\D/g, '').slice(0, 6), g = /^[a-z0-9]{6}$/.test(q.get('g') || '') ? q.get('g') : undefined; P = netP(ls.get(SP, null));
-  try { const r = await begin(); if (r.p) P = netP(r.p); } catch (e) { pagina('zee', h('div', { class: 'tg-laad' }, h('p', { text: e.status === 404 ? _t('Mayday Madness is er nog niet.') : e.message }), knop(_t('Opnieuw proberen'), () => location.reload(), 'hoofd'))); return; }
+  try { const r = await begin(); if (r.p) P = netP(r.p); if (IK.uid && !r.geld) Object.assign(PRIJS, { motor: 24, blus: 16, plak: 12, olie: 14, zeker: 10, raam: 18, dooi: 12, band: 10, eten: 7, drink: 4, deken: 9, zak: 3, kit: 12 }); /* een server van voor pb420 rekent nog de oude prijzen */ } catch (e) { pagina('zee', h('div', { class: 'tg-laad' }, h('p', { text: e.status === 404 ? _t('Mayday Madness is er nog niet.') : e.message }), knop(_t('Opnieuw proberen'), () => location.reload(), 'hoofd'))); return; }
   let z = null; try { z = JSON.parse(sessionStorage.getItem(ZK)); } catch { /* geen */ } vergeet(); if (code.length === 6) { if (z?.code === code && !IK.uid && ls.get(NM, '')) { try { await erin('mee', { code, naam: ls.get(NM, '') }); return; } catch { /* gewoon de uitnodiging laten zien */ } } await uitnodiging(code, g); } else thuis();
 })();
 globalThis.__mm = { get potje() { return potje; }, get lijn() { return lijn; }, get l() { return l; }, get P() { return P; }, set P(p) { P = netP(p); }, thuis, hangar, poppetje, kiezen, speel, startO, boek };
