@@ -1,15 +1,15 @@
 /* Games -> Quiz: de pagina /games/quiz. Los te openen (ook zonder account) of in een vak in de app.
      ?code=123456  meedoen of verder waar je was      ?q=...  een gedeelde quiz bekijken      ?m=...  uitnodiging om mee te maken      ?maak=...  een quiz die je samen maakt
    Zonder account staan je quizzen alleen in deze browser (js/quizui.js, hier); met een account op de server. */
-import { _t } from './i18n.js?v=1.0.126';
-import { h, $, IC, toast, menu, venster, vraag as zeker, seg, schuif, veld, kies, hier, id as nieuwId, ls, winkel, nr } from './quizui.js?v=1.0.45';
-import { api, begin, brug, push, IK, verhuis, fotos, fotoVan, bewaarFoto } from './quiznet.js?v=1.0.45';
-import { maker, nieuweQuiz, netjes, mist, sec, TIJD } from './quizmaak.js?v=1.0.46';
-import { openen, koppel, mensenV, regelsV, plek, plekken, onthoudPlek, vergeetPlek, makerSleutels, wie } from './quizsamen.js?v=1.0.43';
-import { speel, vulScherm } from './quizspel.js?v=1.0.47';
-import { mijnPop, popKnop, profiel, zetStijl, themaK } from './quizpop.js?v=1.0.45';
-import { volumeV } from './quizvolume.js?v=1.0.37';
-import { ontgrendel } from './quizgeluid.js?v=1.0.45';
+import { _t } from './i18n.js?v=1.0.127';
+import { h, $, IC, toast, menu, venster, vraag as zeker, seg, schuif, veld, kies, hier, id as nieuwId, ls, winkel, nr } from './quizui.js?v=1.0.46';
+import { api, begin, brug, push, IK, verhuis, fotos, fotoVan, bewaarFoto } from './quiznet.js?v=1.0.46';
+import { maker, nieuweQuiz, netjes, mist, sec, TIJD } from './quizmaak.js?v=1.0.47';
+import { openen, koppel, mensenV, regelsV, plek, plekken, onthoudPlek, vergeetPlek, makerSleutels, wie } from './quizsamen.js?v=1.0.44';
+import { speel, vulScherm } from './quizspel.js?v=1.0.48';
+import { mijnPop, popKnop, profiel, zetStijl, themaK } from './quizpop.js?v=1.0.46';
+import { volumeV } from './quizvolume.js?v=1.0.38';
+import { ontgrendel } from './quizgeluid.js?v=1.0.46';
 const root = $('#quiz'), SPK = 'infinitum-quiz-spel', url = new URL(location.href); let nu = null, tab = 'mijn';
 const pagina = (cls, stijl = 'quiz') => { nu?.(); nu = null; const e = h('main', { class: cls || '' }); root.replaceChildren(e); zetStijl(stijl); return e; }, zetUrl = (o) => { const u = new URL(location.href); u.search = new URLSearchParams(o).toString(); history.replaceState(null, '', u); };
 const spellen = () => { const l = ls.get(SPK, []); return Array.isArray(l) ? l.filter((x) => x && x.at > Date.now() - 5 * 36e5) : []; }, onthoud = (s) => ls.set(SPK, [{ ...s, at: Date.now() }, ...spellen().filter((x) => x.game !== s.game)].slice(0, 6)), vergeet = (g) => ls.set(SPK, spellen().filter((x) => x.game !== g));
