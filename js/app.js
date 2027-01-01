@@ -37,8 +37,8 @@ import { createInventory } from './invpg.js?v=1.0.90';
 import { createAiLog } from './ailog.js?v=1.0.89';
 import { createQuests } from './quests.js?v=1.0.94';
 import { createIdeeen, ideeId, ideeRest, LAMP_IC } from './ideeen.js?v=1.0.56';
-import { createTickets } from './tickets.js?v=1.2.122';
-import { createForum } from './forum.js?v=1.3.120';
+import { createTickets } from './tickets.js?v=1.2.123';
+import { createForum } from './forum.js?v=1.3.121';
 import { createPolls } from './polls.js?v=1.2.133';
 // v2.0.0 pb125: de tekenstudio (Sparks -> Maken); pb151: zit nu in de editor zelf. v2.2.2: wordt pas geladen als je Maken opent (studioLoad)
 import { createSched } from './sched.js?v=1.2.130';
@@ -1828,6 +1828,7 @@ const COVER_ALWAYS = 'dialog[open], :popover-open, [role="menu"], .ctx, .rpick, 
 const COVER_OVER = '[role="dialog"], [role="listbox"], .em-pop, .em-sug, .mn-pop, .jam, .ytp, .emb-float, .lfm-card, .cm-stage, .call-card, .app.mem-drawer .members-pane';
 // Hoort bij het schrijven in de chat zelf (emoji's, gifjes, vermeldingen, het menu van een bericht). Dat telt nog niet als gelezen, maar je zit wel in de chat: geen melding.
 const COVER_EIGEN = '.em-pop, .em-sug, .mn-pop, .rpick, .ctx, .who, .cm-pop';
+const zichtbaar = (el) => !el.checkVisibility || el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true });   // iets onzichtbaars ligt nergens overheen
 function chatCovered(eigen = false) {
   const list = document.getElementById('msgList') || document.getElementById('main');
   if (!list) return false;
@@ -1835,7 +1836,7 @@ function chatCovered(eigen = false) {
   if (r.width < 2 || (r.height < 2 && !(eigen && document.querySelector('#main .em-pop:not([hidden])')))) return true;   // laag scherm: het gifmenu met het toetsenbord neemt soms alle ruimte in
   const tb = document.getElementById('toasts');
   const mag = (el) => el === tb || tb?.contains(el) || !!el.closest('.mld-kaarten') || (eigen && !!el.closest(COVER_EIGEN));   // meldingen zelf
-  const shown = (el) => { if (mag(el) || el.contains(list)) return null; const b = el.getBoundingClientRect(); return b.width >= 1 && b.height >= 1 ? b : null; };
+  const shown = (el) => { if (mag(el) || el.contains(list)) return null; const b = el.getBoundingClientRect(); return b.width >= 1 && b.height >= 1 && zichtbaar(el) ? b : null; };
   for (const el of document.querySelectorAll(COVER_ALWAYS)) if (shown(el)) return true;
   const lb = [...list.querySelectorAll('.msg .bubble')].pop()?.getBoundingClientRect(), x = lb && lb.left + lb.width / 2, y = lb && lb.top + lb.height / 2, inBeeld = !!lb && lb.width > 0 && y > r.top && y < r.bottom;
   for (const el of document.querySelectorAll(COVER_OVER)) {
@@ -1856,17 +1857,25 @@ let COVER_WAS = false;
 setInterval(() => {
   if (!S.chat || !isVisible() || !document.hasFocus()) return;
   const now = chatCovered();
-  if (COVER_WAS && !now) { markRead(); seenOpenDm(); seenOpenChan(); }
+  if (COVER_WAS && !now) { markRead(); seenOpenDm(); seenOpenChan(); } else if (!now && openTelt()) { seenOpenDm(); seenOpenChan(); }   // staat er toch nog een getal bij de chat die je leest (er lag net heel even iets overheen), dan gaat dat alsnog weg
   COVER_WAS = now;
 }, 700);
-const chatSeen = () => isVisible() && document.hasFocus() && !chatCovered();
+const openTelt = () => { const c = S.chat; return !c ? 0 : c.type === 'dm' ? unreadOf(c.id) : chanUnread(c.id, c.cid); };
+/* Ligt er iets zwevends over het nieuwste bericht (samen luisteren, mini-speler), dan telt dat niet als gelezen. Maar typ, tik of scrol je in de chat, dan ben je er echt. */
+let TIK = null;
+const inChat = () => !!TIK && TIK.c === S.chat && Date.now() - TIK.at < 1500 && ![...document.querySelectorAll(COVER_ALWAYS)].some((el) => { const b = el.getBoundingClientRect(); return b.width >= 1 && b.height >= 1 && zichtbaar(el); });
+for (const soort of ['pointerdown', 'wheel', 'keydown']) document.addEventListener(soort, (e) => {
+  if (!S.me || !S.chat || !openTelt() || !e.target?.closest?.('#main') || e.target.closest(COVER_ALWAYS + ', ' + COVER_OVER)) return;
+  TIK = { c: S.chat, at: Date.now() }; markRead(); seenOpenDm(); seenOpenChan();
+}, { capture: true, passive: true });
+const chatSeen = () => isVisible() && document.hasFocus() && (!chatCovered() || inChat());
 const chatBij = () => isVisible() && document.hasFocus() && !chatCovered(true);   // je zit in de chat (ook met het gifmenu open): dan geen meldingen ervan
 
 function markRead() {
   const c = S.chat;
   if (!rrOn() || !c?.readsCol || !c.newest || c.newest.uid === S.me.uid || c.markedId === c.newest.id + ':' + c.newest.ver) return;
   if (!isVisible() || !document.hasFocus() || activeManual() === 'invisible') return;
-  if (chatCovered()) return;
+  if (chatCovered() && !inChat()) return;
   clearTimeout(c.readT);
   const wait = c.lastRead + RR.every - Date.now();
   if (wait > 0) { c.readT = setTimeout(markRead, wait); return; }
@@ -8561,7 +8570,7 @@ const NEW_DEVICE_BACK = 7 * 864e5;   // v1.2: zo ver kijkt een nieuw apparaat te
 const lrKey = () => 'infinitum-lastread-' + S.me.uid;
 const saveLR = () => { try { localStorage.setItem(lrKey(), JSON.stringify(LR)); } catch {} };
 // v0.16: "gelezen tot" ook in de cloud (readState/<uid>), zodat wat je op het ene apparaat las op de andere niet ongelezen blijft
-const LRC = { unsub: null, dirty: new Set(), timer: 0, ready: false };
+const LRC = { unsub: null, dirty: new Set(), timer: 0, ready: false, ver: {} };   // ver = wat de server al weet: daar nooit iets ouders overheen schrijven
 const lrCloudKey = (k) => k.replace(/\//g, '|');
 const lrLocalKey = (k) => k.replace(/\|/g, '/');
 function cloudLR(key) {
@@ -8572,16 +8581,19 @@ function cloudLR(key) {
 }
 function flushLR() {
   if (!S.me || !LRC.dirty.size) return;
-  const r = {};
-  for (const k of LRC.dirty) if (LR[k]) r[lrCloudKey(k)] = LR[k];
+  const r = {}, weg = [], uid = S.me.uid;
+  for (const k of LRC.dirty) if (LR[k] > (LRC.ver[k] || 0)) { r[lrCloudKey(k)] = LR[k]; weg.push(k); }
   LRC.dirty.clear();
-  if (Object.keys(r).length) setDoc(doc(db, 'readState', S.me.uid), { r }, { merge: true }).catch(() => {});
+  if (weg.length) setDoc(doc(db, 'readState', uid), { r }, { merge: true }).then(() => { LRC.mis = 0; for (const k of weg) LRC.ver[k] = Math.max(LRC.ver[k] || 0, r[lrCloudKey(k)]); }, () => {
+    if (S.me?.uid !== uid || !LRC.unsub) return;   // niet gelukt (even geen internet): later nog een keer, anders blijft het getal op je andere apparaten staan
+    for (const k of weg) LRC.dirty.add(k); clearTimeout(LRC.timer); LRC.timer = setTimeout(flushLR, Math.min(6e5, 15000 * 2 ** (LRC.mis = (LRC.mis || 0) + 1) / 2));
+  });
 }
 function applyRemoteLR(r) {
   let changed = false;
   for (const [ck, v] of Object.entries(r || {})) {
     if (typeof v !== 'number') continue;
-    const k = lrLocalKey(ck);
+    const k = lrLocalKey(ck); LRC.ver[k] = v;
     if (v <= (LR[k] || 0)) continue;
     LR[k] = v; changed = true;
     const dm = UNREAD.ids[k];
@@ -8594,10 +8606,13 @@ function applyRemoteLR(r) {
 function startLRCloud() {
   if (LRC.unsub || !S.me) return;
   LRC.ready = false;
-  LRC.unsub = onSnapshot(doc(db, 'readState', S.me.uid), s => { if (s.exists()) applyRemoteLR(s.data().r); LRC.ready = true; }, () => { LRC.ready = true; });
-  // wat dit apparaat al wist (bijv. offline gelezen) ook naar de cloud
-  for (const k of Object.keys(LR)) if (k[0] !== '_') LRC.dirty.add(k);
-  if (LRC.dirty.size) { clearTimeout(LRC.timer); LRC.timer = setTimeout(flushLR, 4000); }
+  LRC.unsub = onSnapshot(doc(db, 'readState', S.me.uid), s => {
+    if (s.exists()) applyRemoteLR(s.data().r);
+    if (LRC.ready) return; LRC.ready = true;
+    // wat dit apparaat al wist (bijv. offline gelezen) ook naar de cloud; pas als we weten wat daar staat, anders komt er iets ouds overheen en blijft een getal staan
+    for (const k of Object.keys(LR)) if (k[0] !== '_' && LR[k] > (LRC.ver[k] || 0)) LRC.dirty.add(k);
+    if (LRC.dirty.size) { clearTimeout(LRC.timer); LRC.timer = setTimeout(flushLR, 2000); }
+  }, () => { LRC.ready = true; });
 }
 // v1.2.3: wat je las meteen versturen als je de app wegklikt (op een telefoon wordt een wachtende timer dan vaak nooit meer uitgevoerd),
 // en bij terugkomen opnieuw ophalen wat je ondertussen op een ander apparaat las (de live-verbinding kan in de achtergrond zijn weggevallen)
@@ -8610,7 +8625,7 @@ function pullLR() {
 document.addEventListener('visibilitychange', () => { if (document.hidden) { clearTimeout(LRC.timer); flushLR(); } else pullLR(); });
 window.addEventListener('pagehide', () => { clearTimeout(LRC.timer); flushLR(); });
 window.addEventListener('focus', pullLR);
-function stopLRCloud() { flushLR(); LRC.unsub?.(); LRC.unsub = null; clearTimeout(LRC.timer); LRC.dirty.clear(); }
+function stopLRCloud() { flushLR(); LRC.unsub?.(); LRC.unsub = null; clearTimeout(LRC.timer); LRC.dirty.clear(); LRC.ver = {}; }
 const lastReadOf = (id) => Math.max(LR[id] || 0, LR._since || 0);
 const unreadOf = (id) => UNREAD.ids[id]?.size || 0;
 const unreadText = (n) => (n > 9 ? '9+' : String(n));
@@ -8713,6 +8728,12 @@ function suLive(k) {
   const ch = chanList(s).find(x => x.id === cid);
   return !!ch && canView(s, ch);
 }
+// een ticket of ideeënpost in een server waar je niet meer in zit, of in een kanaal dat weg is: die krijg je nooit open, dus die telt niet mee
+function kanOpen(sid, cid) {
+  const s = serverInfo(sid), l = SU.ch[sid]; if (!s) return false;
+  if (!cid || !l?.length) return true;   // kanalen nog niet geladen
+  const ch = l.find((x) => x.id === cid); return !!ch && canView(s, ch);
+}
 // v1.2.2: rechtermuisknop op een server -> alles als gelezen markeren
 function markServerRead(sid) {
   for (const k of Object.keys(SU.ids)) if (k.startsWith(sid + '/')) { const cid = k.slice(sid.length + 1); markSeenChan(sid, cid); SU.ids[k]?.clear?.(); }
@@ -8775,7 +8796,7 @@ function syncSrvUnread() {
     if (SU.chUnsub[sid]) continue;
     SU.chUnsub[sid] = onSnapshot(collection(db, 'servers', sid, 'channels'), snap => {
       SU.ch[sid] = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-      syncSrvMsgs();
+      syncSrvMsgs(); renderUnread();
     }, () => { SU.ch[sid] = []; syncSrvMsgs(); });
   }
   syncSrvMsgs();
@@ -13896,7 +13917,7 @@ const FORUM = createForum({
   isBlocked: (u) => isBlocked(u), block: (u, n) => isBlocked(u) ? unblockUser(u) : confirmBlock(u, PROF[u]?.username || n),
   clearNotes: (ids) => { for (const id of ids) deleteDoc(doc(db, 'notifications', id)).catch(() => {}); },
   paintBubble: (el) => paintBubble(el),   // pb271: de chatwolk van de schrijver, ook in het forum
-  onChange: () => { renderUnread(); scheduleSidebar(); }
+  onChange: () => { renderUnread(); scheduleSidebar(); }, kanOpen: (sid, cid) => kanOpen(sid, cid)
 });
 // v1.2.2 pb97: polls in serverkanalen (js/polls.js)
 const POLLS = createPolls({
@@ -13942,7 +13963,8 @@ const TICKETS = createTickets({
   h, S, I, toast, fbErr, avatar, pbCall, pushPing, db, collection, query, orderBy, onSnapshot, notify, dayLabel, tf,
   hasPerm, serverInfo, chanById, isVisible, rrOn, miniComposer, concept: (k) => CONC.obj(k), rich: (t) => richText(t),
   enabled: () => BACKEND === 'pocketbase',
-  onChange: () => { renderUnread(); scheduleSidebar(); },
+  onChange: () => { renderUnread(); scheduleSidebar(); }, kanOpen: (sid, cid) => kanOpen(sid, cid),
+  gezienOp: (id) => LR['ticket/' + id] || 0, gezien: (id, t) => { const k = 'ticket/' + id; if (t > (LR[k] || 0)) { LR[k] = t; saveLR(); cloudLR(k); } },   // wat je op je telefoon las is op de computer ook gelezen
   goTo: (sid, cid, tid) => goTicket(sid, cid, tid),
   pbUpload, shrinkPhoto, photoUrl: (p) => ticketPhotoUrl(p), openPhoto: (u) => openLightbox(u),   // pb321: foto's in tickets
   dialog: (title, body) => openDialog(h('h3', { text: title }), body, h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: _t('Sluiten') })))

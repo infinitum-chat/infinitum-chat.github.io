@@ -25,7 +25,9 @@ export function createTickets(D) {
   };
   const me = () => S.me?.uid || '';
   const isStaff = (s) => !!s && D.hasPerm(s, 'manageMessages');
-  const unreadT = (t) => !!t && t.lastUid !== me() && (t.lastAt || 0) > (SEEN[t.id] || 0);
+  const unreadT = (t) => !!t && t.lastUid !== me() && (t.lastAt || 0) > Math.max(SEEN[t.id] || 0, D.gezienOp?.(t.id) || 0);
+  const gezien = (id, t) => { SEEN[id] = t; saveSeen(); D.gezien?.(id, t); };
+  const telt = (t) => unreadT(t) && (!D.kanOpen || D.kanOpen(t.server, t.panel));
   const viewing = (id) => !!TK.view && TK.view.sel === id && D.isVisible() && document.hasFocus();
   /* pb321: tickets van bezoekers zonder account (vanaf de homepage). De naam vulden ze zelf in, dus er staat altijd bij dat het een bezoeker is. */
   const isVis = (uid) => /^visitor_/.test(uid || '');
@@ -61,7 +63,7 @@ export function createTickets(D) {
         const t = { id, ...ch.doc.data() }, old = TK.all.get(id);
         TK.all.set(id, t);
         if (!TK.primed || t.lastUid === me() || !(t.lastAt > (old?.lastAt || 0))) continue;
-        if (viewing(id)) { SEEN[id] = t.lastAt; saveSeen(); continue; }
+        if (viewing(id)) { gezien(id, t.lastAt); continue; }
         const s = D.serverInfo(t.server), where = s ? s.name : _t('een server');
         if (!old) notify('mention', t.visitor ? _t('Nieuw ticket van bezoeker {0}', t.openerName || _t('iemand')) : _t('Nieuw ticket van {0} in {1}', t.openerName || _t('iemand'), where), t.subject || '', () => D.goTo(t.server, t.panel, id), _t('ticket:{0}:{1}:{2}', t.server, t.panel, id), { ...(t.visitor ? {} : { uid: t.opener, name: t.openerName }), t: t.lastAt });
         else notify('mention', _t('Antwoord op je ticket "{0}"', t.subject || '').slice(0, 90), lastOf(t), () => D.goTo(t.server, t.panel, id), _t('ticket:{0}:{1}:{2}', t.server, t.panel, id), { t: t.lastAt });
@@ -78,8 +80,8 @@ export function createTickets(D) {
   function closeView() { TK.view?.unsubMsgs?.(); TK.view = null; }
 
   // tellers: tickets met iets nieuws dat je nog niet zag
-  const unread = (sid, cid) => { let n = 0; for (const t of TK.all.values()) if (t.server === sid && (!cid || t.panel === cid) && unreadT(t)) n++; return n; };
-  const unreadAll = () => { let n = 0; for (const t of TK.all.values()) if (unreadT(t)) n++; return n; };
+  const unread = (sid, cid) => { let n = 0; for (const t of TK.all.values()) if (t.server === sid && (!cid || t.panel === cid) && telt(t)) n++; return n; };
+  const unreadAll = () => { let n = 0; for (const t of TK.all.values()) if (telt(t)) n++; return n; };
 
   async function call(body) {
     let r;
@@ -119,11 +121,11 @@ export function createTickets(D) {
     v.unsubMsgs?.(); v.unsubMsgs = null; v.msgs = []; v.sel = id;
     if (!id || id === 'new') return;
     const t = TK.all.get(id);
-    if (t) { SEEN[id] = t.lastAt || Date.now(); saveSeen(); D.onChange(); }
+    if (t) { gezien(id, t.lastAt || Date.now()); D.onChange(); }
     v.unsubMsgs = onSnapshot(query(collection(db, 'tickets', id, 'messages'), orderBy('at')), snap => {
       if (TK.view !== v || v.sel !== id) return;
       v.msgs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-      const t2 = TK.all.get(id); if (t2 && viewing(id)) { SEEN[id] = t2.lastAt || Date.now(); saveSeen(); D.onChange(); }
+      const t2 = TK.all.get(id); if (t2 && viewing(id)) { gezien(id, t2.lastAt || Date.now()); D.onChange(); }
       paintThread(true);
     }, () => {});
   }
