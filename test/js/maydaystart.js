@@ -2,7 +2,7 @@
    Daarvoor staat het spel in een vak dat altijd breder is dan hoog; binnenin merkt niemand iets van het draaien. Op een tablet of computer start het spel gewoon meteen. */
 const ouder = (() => { try { return parent !== window && parent.document ? parent : null; } catch { return null; } })(), binnen = !!ouder?.__mmSchil;
 const telefoon = Math.min(screen.width, screen.height) < 600 && (navigator.maxTouchPoints > 0 || matchMedia('(pointer: coarse)').matches);
-if (telefoon && !binnen) schil(); else import('./mayday.js?v=1.0.17');
+if (telefoon && !binnen) schil(); else import('./mayday.js?v=1.0.18');
 function schil() {
   const app = ouder?.__infQuiz?.mayday ? ouder : null, q = new URLSearchParams(location.search), doos = document.getElementById('mayday'), root = document.documentElement; q.delete('in'); let om = null, bij = '';
   if (app) { globalThis.__infQuiz = app.__infQuiz; app.__infQuiz.vol?.(true); }

@@ -4,7 +4,7 @@ import { vlieg } from './maydayregels.js?v=1.0.4';
 import { G, heeft, hoogte, mik, LUS } from './maydayvlucht.js?v=1.0.4';
 import { INK, RO, CR, BL, GE, GR, OR, HOUT, WIT, RUIT, GRIJS, don, meng, S as V, lijnS, ell, blok, draai, zacht, Doek, zet } from './maydayinkt.js?v=1.0.0';
 import { VERF, PLOEG, crew, uiterlijk, loper, icoon, icS } from './maydayprent.js?v=1.0.5';
-import { vliegtuig, vanBoven, plek, omvang, gast, vuur } from './maydaytoestel.js?v=1.0.5';
+import { vliegtuig, vanBoven, plek, omvang, gast, vuur } from './maydaytoestel.js?v=1.0.6';
 import { TH, GRK, H, staat, flat, wolk, pluk, verte, ding } from './maydaywereld.js?v=1.0.5';
 export { icS, PLOEG };
 const TAU = Math.PI * 2, kalm = matchMedia('(prefers-reduced-motion: reduce)'), LETTER = '"Londrina Solid", Overpass, Outfit, sans-serif', NACHT = '#24406b';

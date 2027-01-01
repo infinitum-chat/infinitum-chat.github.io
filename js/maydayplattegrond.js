@@ -6,7 +6,7 @@ import { punt, PLEK, REIS } from './maydayreis.js?v=1.0.0';
 import { heeft } from './maydayvlucht.js?v=1.0.4';
 import { INK, RO, CR, GE } from './maydayinkt.js?v=1.0.0';
 import { icS, icoon } from './maydayprent.js?v=1.0.5';
-import { vanBoven } from './maydaytoestel.js?v=1.0.5';
+import { vanBoven } from './maydaytoestel.js?v=1.0.6';
 import { staat, wolk } from './maydaywereld.js?v=1.0.5';
 import { VE } from './maydaytekst.js?v=1.0.15';
 const TAU = Math.PI * 2, LETTER = '"Londrina Solid", Overpass, Outfit, sans-serif';
