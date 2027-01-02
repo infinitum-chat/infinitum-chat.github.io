@@ -16,7 +16,7 @@ import { _t } from './i18n.js?v=1.0.129';
    Scherm delen (net als bij bellen): elke verbinding heeft vanaf het begin een (lege) videoverbinding; het scherm wordt er later alleen
    ingezet (replaceTrack), dus zonder opnieuw te onderhandelen. `sharing` in het aanwezigheidsdocument meldt wie deelt.
    v2.3.1: de camera gaat op dezelfde manier over een tweede (lege) videoverbinding; `cam` in het aanwezigheidsdocument meldt wiens camera aan staat. */
-import { db } from './firebase.js?v=1.0.19s1';
+import { db } from './firebase.js?v=1.0.20';
 import { ZM, zp, zvw, zvh, zrect, zsrect } from './zoom.js?v=1.2.21';   // v1.2.3: GUI-schaal
 import { BACKEND } from './db.js?v=1.0.33';
 import { createPip } from './pip.js?v=2.4.117';

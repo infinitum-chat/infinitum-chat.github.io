@@ -3,11 +3,11 @@
    Zonder account staan je quizzen alleen in deze browser (js/quizui.js, hier); met een account op de server. */
 import { _t } from './i18n.js?v=1.0.129';
 import { h, $, IC, toast, menu, venster, vraag as zeker, seg, schuif, veld, kies, hier, id as nieuwId, ls, winkel, nr } from './quizui.js?v=1.0.48';
-import { api, begin, brug, push, IK, verhuis, fotos, fotoVan, bewaarFoto } from './quiznet.js?v=1.0.48';
-import { maker, nieuweQuiz, netjes, mist, sec, TIJD } from './quizmaak.js?v=1.0.49';
-import { openen, koppel, mensenV, regelsV, plek, plekken, onthoudPlek, vergeetPlek, makerSleutels, wie } from './quizsamen.js?v=1.0.46';
-import { speel, vulScherm } from './quizspel.js?v=1.0.50';
-import { mijnPop, popKnop, profiel, zetStijl, themaK } from './quizpop.js?v=1.0.48';
+import { api, begin, brug, push, IK, verhuis, fotos, fotoVan, bewaarFoto } from './quiznet.js?v=1.0.49';
+import { maker, nieuweQuiz, netjes, mist, sec, TIJD } from './quizmaak.js?v=1.0.50';
+import { openen, koppel, mensenV, regelsV, plek, plekken, onthoudPlek, vergeetPlek, makerSleutels, wie } from './quizsamen.js?v=1.0.47';
+import { speel, vulScherm } from './quizspel.js?v=1.0.51';
+import { mijnPop, popKnop, profiel, zetStijl, themaK } from './quizpop.js?v=1.0.49';
 import { volumeV } from './quizvolume.js?v=1.0.40';
 import { ontgrendel } from './quizgeluid.js?v=1.0.48';
 const root = $('#quiz'), SPK = 'infinitum-quiz-spel', url = new URL(location.href); let nu = null, tab = 'mijn';

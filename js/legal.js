@@ -1,7 +1,7 @@
 /* Infinitum: cookies, algemene voorwaarden, privacybeleid en huisregels.
    De teksten staan in Firestore (legal/terms, legal/privacy, legal/rules) en zijn aan te passen in Admin -> Voorwaarden.
    Bestaat er (nog) niets in Firestore, dan worden de standaardteksten hieronder getoond. */
-import { db, enableAnalytics } from './firebase.js?v=1.0.19';
+import { db, enableAnalytics } from './firebase.js?v=1.0.20';
 import { doc, getDoc } from './db.js?v=1.0.33';
 import { _t, _ta, lang } from './i18n.js?v=1.0.129';
 

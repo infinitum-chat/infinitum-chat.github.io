@@ -17,7 +17,7 @@ async function post(pad, body, o = {}) {
 const aanmeld = async (vers) => { token = ''; token = (await post('/api/fb-login', { idToken: await user.getIdToken(!!vers) })).token || ''; };
 export async function api(action, o = {}) { const b = { action, dev: DEV, ...o }; if (brug) { try { return await brug[SPEL](b); } catch (e) { throw Object.assign(new Error(_x(e?.message || '') || _t('Er ging iets mis. Probeer het opnieuw.')), { status: e?.status || 0 }); } } return post(PAD, b); }
 export async function begin() {
-  if (!brug) { let was = false; try { was = localStorage.getItem('infinitum-signed-in') === '1'; } catch { /* privévenster */ } if (was) { try { const { auth } = await import('./firebase.js?v=1.0.19s1'); await auth.authStateReady?.(); user = auth.currentUser; if (user) await aanmeld(false); } catch (e) { console.warn('[tag] niet ingelogd:', e); user = null; token = ''; } } IK.uid = user?.uid && token ? user.uid : ''; } else IK.uid = brug.uid();
+  if (!brug) { let was = false; try { was = localStorage.getItem('infinitum-signed-in') === '1'; } catch { /* privévenster */ } if (was) { try { const { auth } = await import('./firebase.js?v=1.0.20'); await auth.authStateReady?.(); user = auth.currentUser; if (user) await aanmeld(false); } catch (e) { console.warn('[tag] niet ingelogd:', e); user = null; token = ''; } } IK.uid = user?.uid && token ? user.uid : ''; } else IK.uid = brug.uid();
   const r = await api('hallo'); Object.assign(IK, { v: r.v || 394, r, naam: r.naam || '', mod: !!r.mod, mag: !!r.mag, open: !!r.open, st: r.st || {}, pop: r.pop || '' }); return r;
 }
 export async function push(nids) {   // moderators kregen een melding: vraag er pushmeldingen bij aan

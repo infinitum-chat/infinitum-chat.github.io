@@ -11,7 +11,7 @@ import { _t } from './i18n.js?v=1.0.129';
      verbindingsgegevens verzameld heeft en sturen die in één keer mee (offer en answer), dus per oproep maar 2 à 3 schrijfacties.
    - config/features.calls = false zet bellen voor iedereen uit (noodschakelaar, net als typingIndicators).
    Cloudflare Worker (worker.js): POST /turn geeft tijdelijke TURN-gegevens, en een pushmelding 'call' laat een gesloten app overgaan. */
-import { db } from './firebase.js?v=1.0.19s1';
+import { db } from './firebase.js?v=1.0.20';
 import { ZM, zp, zvw, zvh, zrect, zsrect } from './zoom.js?v=1.2.21';   // v1.2.3: GUI-schaal
 import { createPip } from './pip.js?v=2.4.117';
 import { dockSet } from './dock.js?v=2.0.124';

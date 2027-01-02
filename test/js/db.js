@@ -5,8 +5,8 @@ import { _t, _x } from './i18n.js?v=1.0.129';
    - PocketBase: open de app één keer met  ?backend=pocketbase  (wordt onthouden in deze browser). Terug naar Firestore:  ?backend=firestore .
    De vertaling naar PocketBase staat in js/pb.js. Inloggen blijft Firebase Auth; pbLogin() wisselt het Firebase-token om voor een PocketBase-sessie. */
 
-const FS = globalThis.__infFS || null;   // testsite: alleen bij ?backend=firestore, zie web.html en firestore-oud.js
-import { createPB } from './pb.js?v=2.2.13s1';
+const FS = globalThis.__infFS || null;   // alleen bij ?backend=firestore, zie web.html en firestore-oud.js
+import { createPB } from './pb.js?v=2.2.14';
 
 // het adres van je PocketBase (via Tailscale Funnel)
 const PB_URL = 'https://infinitum-db.tail15ab2e.ts.net';

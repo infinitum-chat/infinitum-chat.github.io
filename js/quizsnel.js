@@ -2,9 +2,9 @@
    snelMaak({ z, foto, zet, klaar }) geeft { el, zet(z), stop }; wat je typt gaat vanzelf naar de server, dus als de tijd om is telt wat af is gewoon mee. */
 import { _t } from './i18n.js?v=1.0.129';
 import { h, IC, toast, menu, seg, veld } from './quizui.js?v=1.0.48';
-import { fotoEl, klein, bewaarFoto, IK } from './quiznet.js?v=1.0.48';
-import { fotoZoek } from './quizfoto.js?v=1.0.19';
-import { leeg, mist, vanTot, vanTotKeus, isBeeld, beeldKeus, beeldWoord, beeldVul } from './quizmaak.js?v=1.0.49';
+import { fotoEl, klein, bewaarFoto, IK } from './quiznet.js?v=1.0.49';
+import { fotoZoek } from './quizfoto.js?v=1.0.20';
+import { leeg, mist, vanTot, vanTotKeus, isBeeld, beeldKeus, beeldWoord, beeldVul } from './quizmaak.js?v=1.0.50';
 import { speler, zoek, schoon, wieAlles } from './quizgeluid.js?v=1.0.48';
 
 /* ideeën: [soort, vraag, antwoorden?]. '*' = de namen van de spelers */

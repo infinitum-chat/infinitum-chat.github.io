@@ -1,5 +1,5 @@
 import { _t, _ta, _df, _x, _nl, userText, lang } from './i18n.js?v=1.0.129';
-import { app as fbApp, auth, db, googleProvider, VAPID_KEY, PUSH_URL, CLOUDINARY_CLOUD, CLOUDINARY_PRESET, getMessaging, getToken, deleteToken, pushSupported } from './firebase.js?v=1.0.19s1';
+import { app as fbApp, auth, db, googleProvider, VAPID_KEY, PUSH_URL, CLOUDINARY_CLOUD, CLOUDINARY_PRESET, getMessaging, getToken, deleteToken, pushSupported } from './firebase.js?v=1.0.20';
 import { BACKEND, PB_ADDR as PB_BASE, pbLogin, pbLogout, pbDeleteAccount, pbCall, pbBeacon, pbUpload } from './db.js?v=1.0.33';
 import {
   onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword,
@@ -12,11 +12,11 @@ import {
   limit, onSnapshot, serverTimestamp, writeBatch, arrayUnion, arrayRemove, deleteField, Timestamp, runTransaction
 } from './db.js?v=1.0.33';
 
-import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.116';
+import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.117';
 import { createVerhaal } from './verhaal.js?v=1.0.89';   // verhalen en de Streakr-score
 import { createSpel, SPEL_IC, quizLink, quizRest } from './speltab.js?v=1.0.55';   // pb377: Games (quiz)
 import { createFeed, FEED_IC } from './feed.js?v=1.0.85';   // pb364: de Feed
-import { createStreakr } from './streakr.js?v=2.3.142';
+import { createStreakr } from './streakr.js?v=2.3.143';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.90';
 import { createLastfm } from './lastfm.js?v=2.4.162';
 import { createMusicProfile } from './musicprofile.js?v=1.3.121';   // pb222
@@ -26,9 +26,9 @@ import { createGames, GAME_IC, playTime } from './games.js?v=1.0.127';   // pb30
 import { createJam, JAM_IC } from './jam.js?v=1.0.78';   // pb359: samen luisteren
 import { createPlayer } from './player.js?v=1.0.128';   // pb249: je muziekapp bedienen + afspeellijsten (testsite)
 import './fs-idle.js?v=2.4.2';
-import { createCalls } from './call.js?v=2.4.125';
+import { createCalls } from './call.js?v=2.4.126';
 import { createHerlaad } from './herlaad.js?v=1.0.27';
-import { createVoice, VIC } from './voice.js?v=2.4.125';
+import { createVoice, VIC } from './voice.js?v=2.4.126';
 import { dockRefresh, laag } from './dock.js?v=2.0.124';
 import { createGiveaways, CADEAU } from './giveaways.js?v=1.0.94';
 import { createShop } from './shoppg.js?v=1.0.92';
@@ -812,7 +812,7 @@ async function startSession(user) {
     bootMsg(_t('Verbinding maken met de server…'));
     BOOT.slow = setTimeout(() => { $('#bootRetry').hidden = true; bootMsg(_t('Verbinding maken duurt langer dan normaal…'), true); }, 9500);   // dan kun je wel uitloggen
   }, 2500);
-  let dev = null;   // testsite: je apparaat tegelijk met je profiel opvragen
+  let dev = null;   // je apparaat tegelijk met je profiel opvragen
   try { await pbLogin(user); dev = getDoc(devRef(user.uid, deviceId())).then((snap) => ({ snap }), (err) => ({ err })); await ensureProfile(user); }   // stap 9: bij ?backend=pocketbase eerst een PocketBase-sessie openen
   catch (e) {
     console.error(e);
