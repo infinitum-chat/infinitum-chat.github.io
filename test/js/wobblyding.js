@@ -1,7 +1,7 @@
 /* Wobbly Neighbours: alles wat in de buurt staat, getekend in code. Elk ding wordt één keer als plaatje klaargezet (plaatje()) en daarna alleen nog neergezet.
    Alles staat een tikje scheef (lx, ly in js/wobblydoek.js). 's Nachts branden er lampen: o.nacht, en licht() zegt waar. */
 import { G, BX, px, py, maak, toeval, zaadVan, donker, licht as helder, meng, rr, tekst } from './wobblydoek.js?v=1.0.0';
-import { SOORT, maatVan } from './wobblywereld.js?v=1.0.0';
+import { SOORT, maatVan } from './wobblywereld.js?v=1.0.1';
 const WIT = '#fbf6ea', GLAS = '#9fd3e6', HOUT = '#a9774a', GROEN = '#5fae58', WARM = '#ffd98a', STAAL = '#7d8698', DAK = ['#c8623f', '#8d4a44', '#5d6478'];
 
 /* ---------- bouwstenen op een muur (c staat al op het muurvlak) ---------- */
@@ -166,7 +166,7 @@ const RAND = { boom: 1.7, plataan: 1.4, berk: 1.3, spar: 1.3, knot: 2.1, struik:
 const WIEBEL = { rij: .012, gracht: .03, vrij: .03, flat: .012, stadhuis: .022, school: .012, markt: .015, snack: .035, winkel: .03, station: .02, theehuis: .03, molen: .02, lamp: .025, bord: .05, flits: .03, schuur: .04, kraam: .03, bus: .05, schut: .0, kliko: .06, paal: .06 };
 const PLAT = /^(heg|schut|hekje|brugrand|fiets|rek|auto|toonbank|vitrine|frituur|goal|spoor)$/;
 /* hoe het ding eruitziet, zonder zijn plek: gelijke dingen delen één plaatje */
-export const sleutel = (d) => { if (d.sl) return d.sl; const { x, y, sl, g, mt, o, ...r } = d, groot = WIEBEL[d.t] && /^(rij|gracht|vrij|winkel|kliko)$/.test(d.t); return (d.sl = d.t + JSON.stringify(r) + (groot ? Math.floor(x * 7 + y * 13) % 11 : Math.floor(x + y * 3) % 3)); };
+export const sleutel = (d) => { if (d.sl) return d.sl; const { x, y, sl, g, mt, o, slot, leeg, in_, ...r } = d, groot = WIEBEL[d.t] && /^(rij|gracht|vrij|winkel|kliko)$/.test(d.t); return (d.sl = d.t + JSON.stringify(r) + (groot ? Math.floor(x * 7 + y * 13) % 11 : Math.floor(x + y * 3) % 3)); };
 /* hoeveel plek het plaatje op het scherm inneemt, rond het ankerpunt (x, y van het ding, op de grond) */
 export function kader(d) { const s = SOORT[d.t], rond = Array.isArray(s[0]), m = maatVan({ ...d, x: 0, y: 0, g: 1 }), q = (RAND[d.t] || .2) + .1, h = s[2 - (rond ? 1 : 0)] + q * .6, l = px(m.x0 - q, m.y1 + q), b = py(m.x0 - q * .3, m.y0 - q * .3, h); return { l, b, w: px(m.x1 + q, m.y0 - q) - l, h: py(m.x1 + q, m.y1 + q, d.t === 'woonboot' ? -.7 : 0) + 4 - b }; }
 /* geeft { c, l, b, w, h }: het plaatje en het kader */

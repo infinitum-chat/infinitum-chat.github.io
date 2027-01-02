@@ -1,5 +1,5 @@
-import { _t } from './i18n.js?v=1.0.130';
-import { popup } from './feedpop.js?v=1.0.54';
+import { _t } from './i18n.js?v=1.0.131';
+import { popup } from './feedpop.js?v=1.0.55';
 /* De Feed: een video hypen (pb383, server: lib/hype383.js), zodat meer mensen hem zien in Voor jou en Video's.
    - p.y = hoe vaak gehypet (alleen bij een openbare video), p.yk = door jou, p.ye = van jezelf. st.hype = { max, over, weer, vanaf } voor jou als mens, ook als je een extra profiel gebruikt.
    - Video's van het officiële profiel (pb384): gebruikt een moderator het profiel Infinitum, dan hebben ze p.yo = { n, tot } en kan die ze extra hypen. Dat telt alleen voor de volgorde, niet in het aantal of de top 10.

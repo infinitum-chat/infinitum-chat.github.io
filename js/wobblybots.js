@@ -1,5 +1,5 @@
 /* Wobbly Neighbours: waar mag je staan, en hoe loop je ergens naartoe. Weet niets van het scherm. */
-import { maatVan } from './wobblywereld.js?v=1.0.0';
+import { maatVan } from './wobblywereld.js?v=1.0.1';
 const VAK = 4, CEL = .5;
 export class Bots {
   constructor(w) {
@@ -7,7 +7,7 @@ export class Bots {
     for (const d of w.dingen) { const m = d.mt ||= maatVan(d); if (m.vast && !m.z) this.erbij(m.r ? { x: d.x, y: d.y, r: m.r, d } : { x0: m.x0, y0: m.y0, x1: m.x1, y1: m.y1, d }); } for (const v of w.vast) this.erbij({ ...v });
   }
   erbij(s) { this.alles.push(s); const a = s.r ? [s.x - s.r, s.y - s.r, s.x + s.r, s.y + s.r] : [s.x0, s.y0, s.x1, s.y1]; for (let i = Math.floor(a[0] / VAK); i <= Math.floor(a[2] / VAK); i++) for (let j = Math.floor(a[1] / VAK); j <= Math.floor(a[3] / VAK); j++) { const k = i * 1000 + j; let l = this.m.get(k); if (!l) this.m.set(k, l = []); l.push(s); } }
-  rond(x, y, r) { const u = new Set(); for (let i = Math.floor((x - r) / VAK); i <= Math.floor((x + r) / VAK); i++) for (let j = Math.floor((y - r) / VAK); j <= Math.floor((y + r) / VAK); j++) for (const s of this.m.get(i * 1000 + j) || []) u.add(s); return u; }
+  rond(x, y, r) { const u = new Set(); for (let i = Math.floor((x - r) / VAK); i <= Math.floor((x + r) / VAK); i++) for (let j = Math.floor((y - r) / VAK); j <= Math.floor((y + r) / VAK); j++) for (const s of this.m.get(i * 1000 + j) || []) if (!s.d?.leeg) u.add(s); return u; }   // een lege slaapplek (d.leeg) houdt niemand tegen; de looproute gaat er wel altijd omheen
   /* hoe diep zit een rondje in een vorm: [hoever, richting x, richting y] of niets */
   static in_(s, x, y, r) {
     if (s.r) { const dx = x - s.x, dy = y - s.y, a = Math.hypot(dx, dy), d = s.r + r - a; return d > 0 ? (a > 1e-6 ? [d, dx / a, dy / a] : [d, 1, 0]) : null; }

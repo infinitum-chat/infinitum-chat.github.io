@@ -1,7 +1,7 @@
 /* Wobbly Neighbours openen. Op een telefoon is het spel altijd liggend, net als Mayday Madness: houd je hem rechtop, dan staat alles een kwartslag gedraaid in een eigen vak. Op een tablet of computer start het meteen. */
 const ouder = (() => { try { return parent !== window && parent.document ? parent : null; } catch { return null; } })(), binnen = !!ouder?.__wnSchil;
 const telefoon = Math.min(screen.width, screen.height) < 600 && (navigator.maxTouchPoints > 0 || matchMedia('(pointer: coarse)').matches);
-if (telefoon && !binnen) schil(); else import('./wobbly.js?v=1.0.0');
+if (telefoon && !binnen) schil(); else import('./wobbly.js?v=1.0.1');
 function schil() {
   const app = ouder?.__infQuiz ? ouder : null, doos = document.getElementById('wobbly'), root = document.documentElement; let om = null, bij = ''; if (app) { globalThis.__infQuiz = app.__infQuiz; app.__infQuiz.vol?.(true); }
   /* hoeveel ruimte de camera en de streep onderin nodig hebben */
