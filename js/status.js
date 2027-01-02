@@ -1,7 +1,7 @@
 /* pb402: je status als een wolkje bij je foto.
    users.status = de tekst (hooguit 128 tekens), users.statusEnd = wanneer hij vervalt (ms, 0 of leeg = nooit; de server haalt hem dan weg).
    Op een profiel: het grote wolkje (wolk). Overal elders: het kleine wolkje (mini). Bewerken: venster, vanaf het wolkje op je eigen profiel, of velden(false) als onderdeel van Jouw profiel (bewerken). */
-import { _t } from './i18n.js?v=1.0.133';
+import { _t } from './i18n.js?v=1.0.134';
 
 const UUR = 36e5, DAG = 864e5, KEY = 'infinitum-status-duur';
 export function createStatus({ h, $, now, I, S, touch, picker, suggest, short, openDialog, closeDialog, bewaar, profiel, foto, toast, fout }) {

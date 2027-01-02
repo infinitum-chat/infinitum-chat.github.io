@@ -1,7 +1,7 @@
 /* Mayday Madness: het beeld tijdens het vliegen, met inkt op een canvas (js/maydayinkt.js). Maten in de wereld (zie VLIEG in js/maydayregels.js), y omhoog = min.
    Drie beelden: 'door' (doorkijk, met passagiers en kapotte dingen), 'buiten' en 'boven'. Vliegtuigen: js/maydaytoestel.js. Landschap: js/maydaywereld.js. */
 import { vlieg } from './maydayregels.js?v=1.0.4';
-import { _t } from './i18n.js?v=1.0.133';
+import { _t } from './i18n.js?v=1.0.134';
 import { G, heeft, hoogte, mik, LUS, lusBij } from './maydayvlucht.js?v=1.0.5';
 import { INK, RO, CR, BL, GE, GR, OR, HOUT, WIT, RUIT, GRIJS, don, meng, S as V, lijnS, ell, blok, draai, zacht, Doek, zet } from './maydayinkt.js?v=1.0.0';
 import { VERF, PLOEG, crew, uiterlijk, loper, icoon, icS } from './maydayprent.js?v=1.0.5';

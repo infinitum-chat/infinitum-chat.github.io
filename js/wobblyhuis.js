@@ -4,6 +4,8 @@
      n w de rand aan de bovenkant (n) en linkerkant (w) van elk vakje, in een rooster van een vakje meer: '.' niks, 'm' muur, 'd' deur, 'r' raam. Buitenmuren komen vanzelf; daar kan alleen een raam in
      k   de kleur van de muren
      s   wat er staat: [nummer, soort, x, y, kwartslagen, kleur], met x en y in halve vakjes */
+/* een verdieping tekenen met letters: vl = [[x0, y0, x1, y1, vloer], ...] (tot en met), muren = [['n' of 'w', x, y, hoe lang, 'm' 'r' of 'd'], ...] */
+export function teken(S, vl, muren, k, s = []) { const v = Array(S.b * S.d).fill('.'), N = (S.b + 1) * (S.d + 1), r = { n: Array(N).fill('.'), w: Array(N).fill('.') }; for (const [x0, y0, x1, y1, t] of vl) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) v[y * S.b + x] = t; for (const [as, x, y, n, t] of muren) for (let i = 0; i < n; i++) r[as][(as === 'n' ? y : y + i) * (S.b + 1) + (as === 'n' ? x + i : x)] = t; return { v: v.join(''), n: r.n.join(''), w: r.w.join(''), k, s }; }
 export const PER_VAK = 15, TERUG_DEEL = .8, OUD_DEEL = .5, MAAND = 30 * 24 * 3600e3, GENADE = 7 * 24 * 3600e3, MAX_MAAND = 3, HUISGENOTEN = 4, MAX_VRAAG = 1e6, PER_LAAG = 80, IN_OPSLAG = 300;
 /* soort huis: prijs, kosten per maand, hoe groot het hooguit kan worden (b x d), het vakje van de voordeur (altijd in de onderste rij) en van de trap (2 bij 2) */
 export const SOORTEN = {
@@ -113,17 +115,19 @@ export function meubelDing(q, o = O) {
   const m = MEUBEL[q[1]], [a, b, c, e] = vakVan(q), r = m.wand ? .07 : RAND / 2, X = o + a / 2, Y = o + b / 2, B = (c - a) / 2, D = (e - b) / 2, maat = !m.wand ? { x: X + r, y: Y + r, b: B - 2 * r, d: D - 2 * r } : q[4] ? { x: X + r, y: Y + .03, b: .05, d: D - .06 } : { x: X + .03, y: Y + r, b: B - .06, d: .05 };
   return { t: 'meubel', i: q[0], s: q[1], r: q[4], c: q[5], f: m.f, hg: m.h, vs: m.wand ? 0 : 1, ...maat, sl: ['m', q[1], q[4], q[5]].join('|') };
 }
-export function huisWereld(id, laag, plan, adres) {
-  const t = huisVan(id).t, S = SOORTEN[t], l = plan.f[laag], V = [], D = [], deuren = []; let x0 = 99, y0 = 99, x1 = 0, y1 = 0;
+/* een plattegrond als wereld. o: id = hoe de plek heet, huis = het huisnummer (0 = geen huis dat je kunt kopen), laag, t, n = naam */
+export function kamerWereld(S, l, o) {
+  const { laag = 0, huis = 0 } = o, V = [], D = [], deuren = []; let x0 = 99, y0 = 99, x1 = 0, y1 = 0;
   for (let y = 0; y < S.d; y++) { let b = -1; for (let x = 0; x <= S.b; x++) { const er = x < S.b && ER(S, l, x, y); if (er) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x + 1); y1 = Math.max(y1, y + 1); } if (!er && x < S.b && b < 0) b = x; if ((er || x === S.b) && b >= 0) { V.push({ x0: O + b, y0: O + y, x1: O + x, y1: O + y + 1 }); b = -1; } } }
   const B = S.b + 2 * O, E = S.d + 2 * O; V.push({ x0: -3, y0: -3, x1: B + 3, y1: O }, { x0: -3, y0: -3, x1: O, y1: E + 3 }, { x0: O + S.b, y0: -3, x1: B + 3, y1: E + 3 }, { x0: -3, y0: O + S.d, x1: B + 3, y1: E + 3 });
   /* muren: gelijke stukken naast elkaar worden er één */
   for (const as of ['n', 'w']) { const [A, C] = as === 'n' ? [S.d + 1, S.b + 1] : [S.b + 1, S.d + 1]; for (let a = 0; a < A; a++) { let st = null; const dicht = () => { if (!st) return; const q = { t: 'muur', as, v: st.v, hg: st.hg, k: st.k, r: st.r, vs: 0, ...(as === 'n' ? { x: O + st.b, y: O + a - DIK, b: st.v.length, d: DIK * 2 } : { x: O + a - DIK, y: O + st.b, b: DIK * 2, d: st.v.length }) }; q.sl = ['muur', as, q.v, q.hg, q.k].join('|'); D.push(q); st = null; }; for (let b = 0; b < C; b++) { const r = as === 'n' ? rand(S, l, 'n', b, a) : rand(S, l, 'w', a, b), hg = !r.t ? 0 : r.buiten ? (r.achter ? 2.7 : .16) : r.t === 'd' ? 2 : 1.15; if (st && (!r.t || hg !== st.hg || r.t === 'd' || st.v === 'd' || (st.v.length > 5 && hg > 2))) dicht(); if (!r.t) continue; if (!laag && as === 'n' && a === S.d && b === S.deur) { dicht(); D.push({ t: 'mat', x: O + b + .12, y: O + a - .62, b: .76, d: .5, hg: .05, vs: 0, sl: 'mat', z: 0 }); continue; } st ||= { b, v: '', hg, k: l.k }; st.v += r.t; if (r.t !== 'd') { const x = O + (as === 'n' ? b : a), y = O + (as === 'n' ? a : b); V.push(as === 'n' ? { x0: x, y0: y - DIK, x1: x + 1, y1: y + DIK } : { x0: x - DIK, y0: y, x1: x + DIK, y1: y + 1 }); } } dicht(); } }
   for (const q of l.s) if (!MEUBEL[q[1]].plat) D.push(meubelDing(q));
-  if (S.trap) { const [x, y] = S.trap; D.push({ t: 'wentel', x: O + x + .1, y: O + y + .1, b: 1.8, d: 1.8, hg: laag ? 1.1 : 2.9, vs: 1, op: laag, sl: 'wentel|' + laag }); deuren.push({ x: O + x + 1, y: O + y + 2.5, naar: 'h' + id + '.' + (1 - laag), n: laag ? 'De trap af' : 'De trap op', trap: 1 }); }
+  if (S.trap) { const [x, y] = S.trap; D.push({ t: 'wentel', x: O + x + .1, y: O + y + .1, b: 1.8, d: 1.8, hg: laag ? 1.1 : 2.9, vs: 1, op: laag, sl: 'wentel|' + laag }); deuren.push({ x: O + x + 1, y: O + y + 2.5, naar: 'h' + huis + '.' + (1 - laag), n: laag ? 'De trap af' : 'De trap op', trap: 1 }); }
   if (!laag) deuren.unshift({ x: O + S.deur + .5, y: O + S.d - .45, naar: 'buiten', n: 'Naar buiten', mat: 1 }); const d0 = deuren[0];
-  return { id: 'h' + id + '.' + laag, b: B, d: E, basis: 'hout', binnen: 1, cel: .25, huis: { id, laag, t, l, S }, mid: [O + (x0 + x1) / 2, O + (y0 + y1) / 2, x1 - x0, y1 - y0], grond: [], dingen: D, vast: V, water: [], namen: [], plekken: [], deuren, brug: [], n: adres || huisVan(id).adres, begin: { x: d0.x, y: laag ? d0.y : d0.y - .35 } };
+  return { id: o.id, b: B, d: E, basis: o.basis || 'hout', binnen: 1, cel: .25, huis: { id: huis, laag, t: o.t || '', l, S }, mid: [O + (x0 + x1) / 2, O + (y0 + y1) / 2, x1 - x0, y1 - y0], grond: [], dingen: D, vast: V, water: [], namen: [], plekken: [], deuren, brug: [], n: o.n, begin: { x: d0.x, y: laag ? d0.y : d0.y - .35 } };
 }
+export const huisWereld = (id, laag, plan, adres) => { const t = huisVan(id).t; return kamerWereld(SOORTEN[t], plan.f[laag], { id: 'h' + id + '.' + laag, huis: id, laag, t, n: adres || huisVan(id).adres }); };
 /* waar je naast een meubel kunt staan, bijvoorbeeld naast je bed */
 export function naast(w, i, vrij) { const d = w.dingen.find((q) => q.i === i); if (!d) return null; for (const [a, b] of [[d.b / 2, d.d + .4], [d.b + .4, d.d / 2], [-.4, d.d / 2], [d.b / 2, -.4], [d.b + .4, d.d - .2], [-.4, d.d - .2], [d.b + .4, .2], [-.4, .2]]) if (vrij(d.x + a, d.y + b)) return { x: d.x + a, y: d.y + b }; return null; }
 /* hoe ver sta je van een meubel af (0 = ertegenaan) */

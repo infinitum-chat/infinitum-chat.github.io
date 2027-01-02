@@ -2,23 +2,26 @@
    Maten in vakjes. grond = lagen over elkaar (m = soort, r = [x0, y0, x1, y1] of p = punten of l = lijn met breedte b). dingen = alles wat erop staat.
    Een ding: t = soort, x en y = kleinste hoek, of het midden bij ronde dingen. maatVan(d) geeft hoeveel plek het inneemt. */
 import { toeval } from './wobblydoek.js?v=1.0.0';
-import { HUIZEN, huisId, huisVan, meubelDing } from './wobblyhuis.js?v=1.0.0';
+import { HUIZEN, huisId, huisVan, meubelDing } from './wobblyhuis.js?v=1.0.1';
+import { THUIS, thuis, thuisId, ziekenhuis, rommel } from './wobblybinnen.js?v=1.0.0';
+export { BEDDEN, naastBed, THUIS, thuisId, thuisPlek } from './wobblybinnen.js?v=1.0.0';
 export const B = 200, TRAP = 6;
 /* gaat omhoog als er aan de vorm van de wereld iets verandert: de server en de browser moeten met dezelfde buurt rekenen */
-export const WERELD = 4;
+export const WERELD = 5;
 /* waar een kartonnen doos kan staan, per slaapplek. De eerste is het dichtst bij. Om elke doos blijft ruimte om erlangs te lopen */
 export const DOOS = [1.7, 1.3], DOZEN = { bak: [[53.2, 109], [56.1, 109.05], [54.85, 111.3], [55.6, 106.8], [57.1, 104.3], [59.6, 104.3], [54.85, 102.05], [57.35, 102.05], [52.35, 101.3], [59.85, 102.05], [62.1, 104.3], [49.85, 101.3], [62.35, 102.05], [47.35, 101.3], [64.6, 104.3], [64.85, 102.05]], spoor: [[37.7, 151], [43.65, 151.25], [33.65, 151.25], [31.4, 151.25], [49.65, 151.25], [29.15, 151.25], [26.9, 151.25], [55.65, 151.25], [22.15, 151.25], [19.9, 151.25], [61.65, 151.25], [15.65, 151.25], [67.65, 151.25]], park: [[113.6, 111.3], [115.1, 113.4], [112.35, 113.4], [117.6, 112.65], [120.1, 112.65], [114.85, 106.4], [120.1, 110.4], [120.1, 108.15], [114.85, 104.15], [122.6, 112.15], [112.35, 103.4], [117.35, 103.4], [121.1, 105.9], [119.85, 103.4], [125.1, 112.65]], flat: [[193.6, 38.2], [189.25, 40.1], [193.75, 43.1], [186.75, 40.1], [193.75, 33.6], [193.75, 45.35], [184.25, 40.1], [193.75, 31.35], [193.75, 47.6], [193.75, 29.1], [193.75, 49.85], [190.75, 53.1], [188.25, 53.1], [193.75, 52.1], [185.75, 53.1], [183.25, 53.1]] };
 export const PLEK_ID = Object.keys(DOZEN);
 /* soort: [breedte (x), diepte (y), hoogte, kun je ertegenaan lopen]. Met maar één getal vooraan is het rond (straal) */
 export const SOORT = {
-  rij: [5, 8, 9.4, 1], gracht: [8, 5, 11.5, 1], vrij: [9, 8, 8.2, 1], flat: [26, 7, 13, 1], stadhuis: [16, 9, 17, 1], school: [24, 11, 6.4, 1], markt: [17, 10, 6.4, 1], snack: [7.5, 7, 5.6, 1], winkel: [8, 7, 7.6, 1], station: [15, 6, 7, 1], ziekenhuis: [14, 6.5, 6.4, 1], molen: [5, 5, 15, 1], schuur: [3, 2.5, 3.1, 1], garage: [3.4, 5, 3, 1], theehuis: [8, 6, 5.5, 1],
+  rij: [5, 8, 9.4, 1], gracht: [8, 5, 11.5, 1], vrij: [9, 8, 8.2, 1], flat: [26, 7, 13, 1], stadhuis: [16, 9, 17, 1], school: [24, 11, 6.4, 1], markt: [17, 10, 6.4, 1], snack: [7.5, 7, 5.6, 1], winkel: [8, 7, 7.6, 1], station: [15, 6, 7, 1], ziekenhuis: [14, 6.5, 6.4, 1], molen: [5, 5, 15, 1], schuur: [3, 2.5, 3.1, 1], garage: [3.4, 5, 3, 1], theehuis: [8, 6, 5.5, 1], rommel: [10, 6.5, 6.2, 1],
   boom: [[.34], 5.6, 1], plataan: [[.34], 5, 1], berk: [[.24], 6, 1], spar: [[.3], 5.8, 1], knot: [[.45], 3.6, 1], struik: [[.6], 1.3, 1], bloemen: [[.5], .6, 0], riet: [[.5], 1.6, 0],
   heg: [0, 0, 1.05, 1], schut: [0, 0, 1.9, 1], hekje: [0, 0, .85, 1], leuning: [0, 0, .95, 1], muurtje: [0, 0, .7, 1],
-  lamp: [[.13], 4.4, 1], bank: [1.9, .7, 1, 1], bak: [[.26], 1.1, 1], kliko: [.66, .66, 1.25, 1], fiets: [0, 0, 1.2, 1], rek: [0, 0, 1.2, 1], auto: [0, 0, 1.7, 1], paal: [[.13], .95, 1], flits: [[.22], 3, 1], bord: [[.1], 2.9, 1], bus: [.6, .5, 1.5, 1], halte: [3.4, 1.3, 2.7, 1], container: [2.2, 1.3, 1.6, 1], doos: [1.7, 1.3, .9, 1], kraam: [3.4, 2, 3, 1], terras: [[.55], 2.6, 1], fontein: [[1.7], 2.2, 1], haring: [3.2, 2, 3.2, 1], kist: [.9, .9, .8, 1],
+  lamp: [[.13], 4.4, 1], bank: [1.9, .7, 1, 1], bak: [[.26], 1.1, 1], kliko: [.66, .66, 1.25, 1], fiets: [0, 0, 1.2, 1], rek: [0, 0, 1.2, 1], auto: [0, 0, 1.7, 1], ambu: [4.7, 2, 2.9, 1], paal: [[.13], .95, 1], flits: [[.22], 3, 1], bord: [[.1], 2.9, 1], bus: [.6, .5, 1.5, 1], halte: [3.4, 1.3, 2.7, 1], container: [2.2, 1.3, 1.6, 1], doos: [1.7, 1.3, .9, 1], kraam: [3.4, 2, 3, 1], terras: [[.55], 2.6, 1], fontein: [[1.7], 2.2, 1], haring: [3.2, 2, 3.2, 1], kist: [.9, .9, .8, 1],
   glij: [1.2, 3.6, 2.6, 1], schommel: [3.4, 1.2, 2.5, 1], wip: [3, .6, .9, 1], zand: [0, 0, .3, 0], goal: [0, 0, 2, 1], tafelt: [2.7, 1.5, .9, 1], kabouter: [[.2], .75, 1], was: [3, .2, 1.9, 1], tramp: [[1.3], .8, 1], schaap: [1.2, .7, 1, 1], kas: [3, 2.4, 2.4, 1],
   boot: [0, 0, 1.3, 0], woonboot: [3.6, 9, 3.6, 0], spoor: [6, 4.6, 5, 0], pijler: [1.1, 4.2, 3.3, 1], brugrand: [0, 0, 1, 1],
   /* binnen */
   wandX: [0, 0, 3.2, 1], toonbank: [0, 0, 1.15, 1], vitrine: [0, 0, 1.9, 1], eettafel: [[.55], 1, 1], kruk: [[.25], .6, 1], frituur: [0, 0, 1.3, 1], automaat: [1.3, .8, 2.3, 1], plant: [[.3], 1.6, 1], flipper: [.9, 1.6, 1.9, 1], balie: [0, 0, 1.15, 1], bed: [1.3, 2.3, 1.3, 1], infuus: [[.16], 2, 1], scherm: [.1, 1.1, 1.9, 1], kast: [0, 0, 2.1, 1],
+  behandel: [1, 2.2, 1, 1], lampop: [[.2], 2.6, 1], monitor: [[.18], 1.9, 1], medkar: [0, 0, 1.25, 1], rontgen: [1.5, 1.1, 2.4, 1], rolstoel: [.9, 1, 1.15, 1], brancard: [.95, 2.2, 1, 1], stoelrij: [0, 0, .95, 1], waterk: [.5, .5, 1.5, 1], weeg: [.5, .6, 1.5, 1], zwand: [0, 0, 2.2, 0], kratbalie: [0, 0, 1.1, 1], stapel: [1.2, 1.2, 1.9, 1],
   /* huizen: het bord, het statiegeldapparaat, en alles wat in een huis staat. Hoogte (hg) en of je ertegenaan loopt (vs) staan in het ding zelf */
   tekoop: [[.1], 2, 1], statie: [1.1, .7, 2.1, 1], muur: [0, 0, 2.7, 0], meubel: [0, 0, 1, 1], wentel: [0, 0, 2.9, 1], mat: [0, 0, .05, 0]
 };
@@ -58,7 +61,7 @@ function buurt() {
   lampY(102.7, 12, 190, 12); lampY(85, 26, 146, 12); for (const y of [34, 80, 108, 140]) zet('bank', 88.6, y, { b: .7, d: 1.9 });
 
   /* ---------- huizen ---------- */
-  /* een huis dat te koop is, heeft zijn eigen huisnummer en een vaste plek voor de deur */ const extra = (t, x, y) => { const q = HUIZEN.find((e) => e.t === t && e.h[0] === x && e.h[1] === y); return q ? (q.nr ? { nr: q.nr } : { dm: q.m }) : {}; };
+  /* een huis dat te koop is, heeft zijn eigen huisnummer en een vaste plek voor de deur */ const extra = (t, x, y) => { const q = HUIZEN.find((e) => e.t === t && e.h[0] === x && e.h[1] === y) || Object.values(THUIS).find((e) => e.h[0] === t && e.h[1] === x && e.h[2] === y); return q ? { ...(q.nr && t === 'rij' ? { nr: q.nr } : {}), ...(t === 'gracht' ? { dm: q.m } : {}) } : {}; };
   /* een rij huizen met de voorkant naar +y; yv = waar de gevel staat */
   function rij(x0, n, yv, o = {}) {
     const k = kies(KL), vo = o.voor ?? 3.6, ach = o.achter ?? 6; g('tuin', x0, yv - 8 - ach, x0 + n * 5, yv + vo);
@@ -102,7 +105,7 @@ function buurt() {
   // oost van de gracht: school
   g('stoep', 112, 37, 156, 55); zet('school', 120, 25.5); deuren.push({ x: 132, y: 37.1, naar: null, n: 'School' }); namen.push(['Basisschool De Knikker', 132, 32]); g('rubber', 116, 41, 130, 51, 1.5); zet('glij', 118, 43); zet('schommel', 122.5, 44.3); zet('wip', 123, 48.4); G.push({ m: 'hinkel', r: [140, 42, 141, 49], los: 1 }); zet('tafelt', 146, 43); zet('bank', 134.5, 52.5); rek(147, 38.4); rek(151, 38.4); lijnX('hekje', 112, 130.6, 54.4, {}); lijnX('hekje', 133.4, 156, 54.4, {}); for (const [x, y] of [[114, 39], [137, 40], [137.5, 51], [153.5, 50]]) zet('boom', x, y, { v: 0, g: .9 }); g('gras', 112, 24, 119, 36.5); for (const [x, y] of [[114, 27], [117, 32], [148, 28], [152, 33], [154, 26]]) zet('boom', x, y, { v: 1 });
   // het park
-  const VIJ = [[126, 84], [131, 79.5], [139, 79], [146, 82.5], [149, 89], [146, 96], [138, 99], [130, 97], [125.5, 91]]; g('gras', 112, 66, 156, 115); pad('grind', 2, [111, 90], [119, 90], [122, 79], [133, 73.5], [147, 75], [153.5, 85], [152.5, 97], [145, 103.5], [132, 104.5], [122, 100], [119, 90]); pad('grind', 1.8, [133, 73.5], [133, 65]); pad('grind', 1.8, [132, 104.5], [133, 116]); pad('grind', 1.8, [153.5, 85], [157.5, 85]); G.push({ m: 'vijver', p: VIJ }); for (let y = 80; y < 99; y += 1) { const xs = []; for (let x = 125; x <= 149.5; x += .5) if (inVeel(x, y + .5, VIJ)) xs.push(x); if (xs.length) V.push({ x0: xs[0], y0: y, x1: xs[xs.length - 1] + .3, y1: y + 1 }); } V.push({ x0: 131, y0: 79.3, x1: 142, y1: 80.2 }); W.push({ p: VIJ, x0: 126, y0: 80, x1: 148, y1: 98 });
+  const VIJ = [[126, 84], [131, 79.5], [139, 79], [146, 82.5], [149, 89], [146, 96], [138, 99], [130, 97], [125.5, 91]]; g('gras', 112, 66, 156, 115); pad('grind', 2, [111, 90], [119, 90], [122, 79], [133, 73.5], [147, 75], [153.5, 85], [152.5, 97], [145, 103.5], [132, 104.5], [122, 100], [119, 90]); pad('grind', 1.8, [133, 73.5], [133, 65]); pad('grind', 1.8, [132, 104.5], [133, 116]); pad('grind', 1.8, [153.5, 85], [157.5, 85]); G.push({ m: 'zandp', p: [[147.5, 86.5], [151.3, 89.5], [151.4, 96], [145.2, 102], [137, 103.2], [135, 97.5], [141, 95], [146, 91]] }, { m: 'vijver', p: VIJ }); for (let y = 80; y < 99; y += 1) { const xs = []; for (let x = 125; x <= 149.5; x += .5) if (inVeel(x, y + .5, VIJ)) xs.push(x); if (xs.length) V.push({ x0: xs[0], y0: y, x1: xs[xs.length - 1] + .3, y1: y + 1 }); } V.push({ x0: 131, y0: 79.3, x1: 142, y1: 80.2 }); W.push({ p: VIJ, x0: 126, y0: 80, x1: 148, y1: 98 });
   zet('theehuis', 140, 106.5); g('tegel', 138.5, 112.5, 149.5, 115.6); deuren.push({ x: 144, y: 113, naar: null, n: 'Theehuis' }); namen.push(['Theehuis', 144, 109]); for (const [x, y] of [[139.5, 114], [148.4, 114]]) zet('terras', x, y, { k: '#3f9c7a' }); namen.push(['Het Park', 137, 88]);
   const BOOM = [[114.5, 69, 0], [119, 68, 1], [124, 70, 2], [128.5, 68, 0], [138, 69, 1], [143, 68.5, 0], [150, 69, 2], [154, 73, 1], [115, 76, 1], [117.5, 83, 0], [114, 96, 2], [116, 102, 0], [113.8, 108, 1], [120, 106, 0], [126, 110, 1], [129, 101, 2], [154.5, 103, 0], [152, 110, 1], [128, 76.4, 2], [122.5, 94.5, 1]]; BOOM.forEach(([x, y, s], i) => zet(['boom', 'boom', 'berk', 'boom', 'spar'][i % 5], x, y, { v: s, g: .95 + (i % 4) * .08 })); zet('knot', 125, 81.5); zet('knot', 149.5, 92.5); zet('knot', 131, 100.4); for (const [x, y] of [[126.3, 87], [127, 92], [143, 98.6], [148.6, 86]]) zet('riet', x, y);
   for (const [x, y] of [[121.5, 86.5], [136, 76], [150.4, 97.5]]) zet('bank', x, y, x > 130 && x < 140 ? {} : { b: .7, d: 1.9 }); zet('bak', 120.6, 91.8); for (const [x, y] of [[121, 75], [145, 72], [155, 90], [137, 106.6], [117.5, 92.5]]) zet('lamp', x, y); for (let i = 0; i < 16; i++) { const x = tussen(113, 155), y = tussen(67, 114); if (!G.some((q) => /grind|vijver|tegel/.test(q.m) && [[0, 0], [.9, 0], [-.9, 0], [0, .9], [0, -.9]].some(([a, b]) => raakt(q, x + a, y + b)))) zet(i % 3 ? 'bloemen' : 'struik', x, y, { v: i % 4 }); }
@@ -124,13 +127,17 @@ function buurt() {
   for (let i = 0; i < 70; i++) { const q = i * 2.9, [x, y] = [[q, -5 - (i % 4) * 7], [q, 206 + (i % 5) * 6], [-5 - (i % 4) * 7, q], [206 + (i % 5) * 6, q]][i % 4]; if (Math.abs(x - 97) > 8 && !(y > 144 && y < 158)) zet(kies(['boom', 'knot', 'spar', 'knot', 'berk']), x, y, { v: i % 3, g: 1 }); } for (let i = 0; i < 26; i++) { zet('riet', 4 + (i * 7.7) % 190, i % 2 ? 196.4 : 3.5); }
 
   /* het ziekenhuis: hier word je wakker als je bent flauwgevallen. Zonder R(), zodat de rest van de buurt precies blijft zoals hij was */
-  g('tegel', 5, 163.6, 24.6, 164.6); g('tegel', 11.6, 163.6, 14.4, 164.6, 1); zet('ziekenhuis', 5.6, 157); deuren.push({ x: 12.6, y: 164.1, naar: 'zieken', n: 'Ziekenhuis De Pleister' }); namen.push(['Ziekenhuis De Pleister', 12.6, 161.5]); zet('auto', 20.4, 160.9, { b: 3.9, d: 1.8, k: '#fbf6ea', hulp: 1 }); zet('bloemen', 10.4, 164.2, { v: 1, bak: 1 }); zet('bloemen', 14.8, 164.2, { v: 1, bak: 1 }); zet('struik', 22.6, 158.6, { v: 0 }); zet('boom', 24, 156.9, { v: 1, g: .8 });
+  g('tegel', 5, 163.6, 24.6, 164.6); g('tegel', 11.6, 163.6, 14.4, 164.6, 1); zet('ziekenhuis', 5.6, 157); deuren.push({ x: 12.6, y: 164.1, naar: 'zieken', n: 'Ziekenhuis De Pleister' }); namen.push(['Ziekenhuis De Pleister', 12.6, 161.5]); zet('ambu', 19.9, 160.7); zet('bloemen', 10.4, 164.2, { v: 1, bak: 1 }); zet('bloemen', 14.8, 164.2, { v: 1, bak: 1 }); zet('struik', 22.6, 158.6, { v: 0 }); zet('boom', 24, 156.9, { v: 1, g: .8 });
+
+  /* de Snuffelschuur van de wasbeer: naast het tulpenveld, onder het Wobbelplein */
+  g('tegel', 164.6, 175.4, 167, 187.4); g('tegel', 156, 184.5, 167, 187.4); zet('rommel', 155.6, 178); deuren.push({ x: 158.1, y: 185.05, naar: 'rommel', n: 'De Snuffelschuur' }); namen.push(['De Snuffelschuur', 160.6, 182]); zet('stapel', 163.6, 184.6, { v: 1, b: 1.1, d: .9 }); zet('kist', 155.8, 184.7); zet('lamp', 167.5, 184);
+  /* de voordeur van elke bewoner */ for (const [i, q] of Object.entries(THUIS)) deuren.push({ x: q.d[0], y: q.d[1], naar: 'b' + i, bew: +i, n: '' });
 
   /* wat per ongeluk op de weg of in een muur kwam te staan, halen we weg */
   const KLEIN = /^(lamp|plataan|boom|berk|spar|bord|bus|rek|fiets|terras|bloemen|struik)$/, groot = D.filter((d) => maatVan(d).vast && !KLEIN.test(d.t)).map(maatVan), W0 = { grond: G, basis: 'gras' };
-  /* voor de deur van een huis dat je kunt kopen, staat niks in de weg */ const KRAAM = /^(bloemen|fiets|kliko|kabouter|struik|bak|paal)$/, deurVrij = (d) => { if (!KRAAM.test(d.t)) return true; const m = maatVan(d); return !HUIZEN.some((q) => [[q.x, q.y, .75], [...q.b, .5]].some(([x, y, r]) => x > m.x0 - r && x < m.x1 + r && y > m.y0 - r && y < m.y1 + r)); };
+  /* voor de deur van een huis dat je kunt kopen, staat niks in de weg */ const KRAAM = /^(bloemen|fiets|kliko|kabouter|struik|bak|paal)$/, deurVrij = (d) => { if (!KRAAM.test(d.t)) return true; const m = maatVan(d); if (Object.values(THUIS).some(({ d: [x, y] }) => x > m.x0 - .7 && x < m.x1 + .7 && y > m.y0 - .7 && y < m.y1 + .7)) return false; return !HUIZEN.some((q) => [[q.x, q.y, .75], [...q.b, .5]].some(([x, y, r]) => x > m.x0 - r && x < m.x1 + r && y > m.y0 - r && y < m.y1 + r)); };
   for (const q of HUIZEN) { const o = deuren.find((e) => e.huis && e.x === q.x && e.y === q.y); if (o) { o.huis.push(q.id); o.n = q.adres.replace(/ \d+$/, ''); } else { deuren.push({ x: q.x, y: q.y, huis: [q.id], n: q.adres }); D.push({ t: 'tekoop', x: q.b[0], y: q.b[1], leeg: true, op: q.id }); } }
-  const goed = D.filter((d) => { if (!deurVrij(d)) return false; if (!KLEIN.test(d.t)) return true; const m = maatVan(d), x = (m.x0 + m.x1) / 2, y = (m.y0 + m.y1) / 2; return !/asfalt|klinker|fietspad|water|vijver/.test(ondergrond(W0, x, y)) && !groot.some((q) => m.x1 > q.x0 + .05 && m.x0 < q.x1 - .05 && m.y1 > q.y0 + .05 && m.y0 < q.y1 - .05); });
+  const goed = D.filter((d) => { if (!deurVrij(d) || (/^(boom|berk|spar)$/.test(d.t) && d.x > 153 && d.x < 170 && d.y > 175 && d.y < 190)) return false; if (!KLEIN.test(d.t)) return true; const m = maatVan(d), x = (m.x0 + m.x1) / 2, y = (m.y0 + m.y1) / 2; return !/asfalt|klinker|fietspad|water|vijver/.test(ondergrond(W0, x, y)) && !groot.some((q) => m.x1 > q.x0 + .05 && m.x0 < q.x1 - .05 && m.y1 > q.y0 + .05 && m.y0 < q.y1 - .05); });
   /* de dozen: welke er echt staan, weet de server. Wie er geen heeft, ziet er geen (d.leeg) */ for (const id of PLEK_ID) DOZEN[id].forEach(([x, y], n) => goed.push({ t: 'doos', x, y, slot: id + n, leeg: true, v: (n * 7 + id.length) % 4 }));
   return { id: 'buiten', b: B, d: B, basis: 'gras', grond: G, dingen: goed, vast: V, water: W, namen, plekken, deuren, brug: BRUG, begin: { x: 58, y: 95 } };
 }
@@ -142,22 +149,31 @@ function snackbar() {
   for (const [x, y] of [[3.6, 5.2], [7.6, 5], [6, 7.3]]) { zet('eettafel', x, y); zet('kruk', x - .95, y); zet('kruk', x + .95, y); }
   return { id: 'snack', b, d, basis: 'tegelvloer', binnen: 1, grond: [], dingen: D, vast: [{ x0: -3, y0: -3, x1: b + 3, y1: .1 }, { x0: -3, y0: -3, x1: .1, y1: d + 3 }, { x0: b - .05, y0: -3, x1: b + 3, y1: d + 3 }, { x0: -3, y0: d - .05, x1: b + 3, y1: d + 3 }], water: [], namen: [], plekken: [], deuren: [{ x: 2.4, y: 8.5, naar: 'buiten', n: 'Naar buiten', mat: 1 }], brug: [], begin: { x: 2.4, y: 7.5 } };
 }
-/* binnen in het ziekenhuis: vier bedden met het hoofdeinde tegen de muur */
-export const BEDDEN = [3.9, 6.3, 8.7, 11.1].map((x) => ({ x, y: .3 }));
-function ziekenzaal() {
-  const D = [], zet = (t, x, y, o) => D.push({ t, x, y, ...o }), b = 13, d = 9; for (const [i, q] of BEDDEN.entries()) { zet('bed', q.x, q.y, { v: i }); if (i) zet('scherm', q.x - .62, .15, { v: i % 2 }); }
-  zet('infuus', 5.55, 2.35); zet('kast', .35, .25, { b: 2.4, d: .6 }); zet('balie', .9, 3.1, { b: 2.9, d: .8 }); zet('plant', 12.4, 8.3, {}); zet('plant', .6, 8.3, {}); zet('bank', 9.2, 7.9, {}); zet('bank', 6.8, 7.9, {});
-  return { id: 'zieken', b, d, basis: 'tegelvloer', binnen: 1, grond: [], dingen: D, vast: [{ x0: -3, y0: -3, x1: b + 3, y1: .1 }, { x0: -3, y0: -3, x1: .1, y1: d + 3 }, { x0: b - .05, y0: -3, x1: b + 3, y1: d + 3 }, { x0: -3, y0: d - .05, x1: b + 3, y1: d + 3 }], water: [], namen: [], plekken: [], deuren: [{ x: 3.2, y: 8.5, naar: 'buiten', n: 'Naar buiten', mat: 1 }], brug: [], begin: { x: 3.2, y: 7.5 } };
-}
 /* binnen bij de makelaar: een balie, een muur vol foto's van huizen, en een bankje om te schrikken van de prijzen */
 function makelaar() {
   const b = 9, d = 7, M = [['bureau', 6, 4, 0, 1], ['stoel', 7, 7, 2, 1], ['bank2', 11, 10, 2, 1], ['palm', 1, 11, 0, 0], ['palm', 15, 1, 0, 1], ['boeken', 0.4, 4, 3, 0], ['koel', 13, .2, 0, 0], ['lamp', 15.8, 9, 0, 0]], D = M.map(([s, x, y, r, c], i) => meubelDing([i + 1, s, x, y, r, c], 0)); for (const q of D) { q.f = undefined; delete q.i; }
   return { id: 'makelaar', b, d, basis: 'tegelvloer', binnen: 1, grond: [], dingen: D, vast: [{ x0: -3, y0: -3, x1: b + 3, y1: .1 }, { x0: -3, y0: -3, x1: .1, y1: d + 3 }, { x0: b - .05, y0: -3, x1: b + 3, y1: d + 3 }, { x0: -3, y0: d - .05, x1: b + 3, y1: d + 3 }], water: [], namen: [], plekken: [], deuren: [{ x: 3, y: 6.5, naar: 'buiten', n: 'Naar buiten', mat: 1 }], brug: [], begin: { x: 3, y: 5.6 } };
 }
-/* naast je bed staan */
-export const naastBed = (i) => ({ x: BEDDEN[i].x + .65, y: BEDDEN[i].y + 2.85 });
 /* waar je opstaat als je uit je doos komt: aan de open kant, of anders ergens waar plek is */
-export function naastDoos(slot, vrij) { const m = /^([a-z]+)(\d+)$/.exec(slot || ''), q = m && DOZEN[m[1]]?.[+m[2]]; if (!q) return null; for (const [a, b] of [[2.15, .65], [.85, 1.75], [2.1, 1.7], [-.45, .65], [.85, -.45], [2.6, 2.2], [-.5, 1.8]]) if (vrij(q[0] + a, q[1] + b)) return { x: q[0] + a, y: q[1] + b }; return { x: q[0] + 2.15, y: q[1] + .65 }; }
-const klaar = {}; export const wereld = (id) => (klaar[id] ||= id === 'snack' ? snackbar() : id === 'zieken' ? ziekenzaal() : id === 'makelaar' ? makelaar() : buurt()), GEBOUW = { snack: 'Snackbar De Wiebel', zieken: 'Ziekenhuis De Pleister', makelaar: 'Makelaardij Vos & Zoon' };
+export function naastDoos(q, vrij) { if (!q) return null; for (const [a, b] of [[2.15, .65], [.85, 1.75], [2.1, 1.7], [-.45, .65], [.85, -.45], [2.6, 2.2], [-.5, 1.8]]) if (vrij(q[0] + a, q[1] + b)) return { x: q[0] + a, y: q[1] + b }; return { x: q[0] + 2.15, y: q[1] + .65 }; }
+const klaar = {}; export const wereld = (id) => (klaar[id] ||= id === 'snack' ? snackbar() : id === 'zieken' ? ziekenhuis() : id === 'makelaar' ? makelaar() : id === 'rommel' ? rommel() : thuisId(id) ? thuis(thuisId(id)) : buurt()), GEBOUW = { snack: 'Snackbar De Wiebel', zieken: 'Ziekenhuis De Pleister', makelaar: 'Makelaardij Vos & Zoon', rommel: 'De Snuffelschuur' };
+export const BINNEN = ['snack', 'zieken', 'makelaar', 'rommel', ...Object.keys(THUIS).map((i) => 'b' + i)];
 /* waar je weer buiten staat als je uit een gebouw komt */
 export const uitgang = (id) => { const h = huisId(id); if (h) return { x: huisVan(h[0]).x, y: huisVan(h[0]).y }; const d = wereld('buiten').deuren.find((q) => q.naar === id); return { x: d.x, y: d.y + .7 }; };
+
+/* ---------- een kartonnen doos ergens anders neerzetten ---------- */
+export const beginDoos = (slot) => { const m = /^([a-z]+)(\d+)$/.exec(slot || ''); return m ? DOZEN[m[1]]?.[+m[2]] || null : null; };
+export function zetPlek(w, d, x, y) { d.x = x; d.y = y; d.mt = null; w.dv = (w.dv || 0) + 1; }
+const GOED = /^(gras|stoep|plein|tegel|grind|veld|zandp)$/;
+/* mag een doos hier staan? Niet op de weg, in het water, tussen de tulpen, in iemands tuin of voor een deur. Dozen mogen wel tegen elkaar aan. Geeft '' of waarom niet */
+export function doosMag(w, bots, x, y, slot) {
+  const x1 = x + DOOS[0], y1 = y + DOOS[1]; if (x < 5 || y < 5 || x1 > B - 4 || y1 > B - 4) return 'hier';
+  for (let i = 0; i <= 4; i++) for (let j = 0; j <= 3; j++) { const a = x + DOOS[0] * i / 4, b = y + DOOS[1] * j / 3; if (!GOED.test(ondergrond(w, a, b)) || w.brug.some(([p, q]) => a > 91 && a < 103 && b > p - .5 && b < q + .5)) return 'hier'; }
+  for (const d of w.deuren) if (d.x > x - 1 && d.x < x1 + 1 && d.y > y - 1 && d.y < y1 + 1.2) return 'deur';
+  for (const s of bots.rond(x + DOOS[0] / 2, y + DOOS[1] / 2, 1.6)) { if (s.d?.slot) { if (s.d.slot !== slot && s.x0 < x1 - .01 && s.x1 > x + .01 && s.y0 < y1 - .01 && s.y1 > y + .01) return 'vol'; continue; } const a = s.r ? [s.x - s.r, s.y - s.r, s.x + s.r, s.y + s.r] : [s.x0, s.y0, s.x1, s.y1]; if (a[0] < x1 + .05 && a[2] > x - .05 && a[1] < y1 + .05 && a[3] > y - .05) return 'vol'; }
+  return '';
+}
+/* waar de doos is die je voor je uit duwt */
+export const doosVoor = (x, y, k) => [Math.round((x + Math.cos(k) * 1.28 - DOOS[0] / 2) * 10) / 10, Math.round((y + Math.sin(k) * 1.12 - DOOS[1] / 2) * 10) / 10];
+/* hoe ver een ander jouw doos voor de grap mag duwen, en hoeveel per keer */
+export const GRAP = .9, GRAP_STAP = .3;

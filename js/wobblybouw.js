@@ -1,10 +1,10 @@
 /* Wobbly Neighbours: je huis inrichten en verbouwen. Spullen neerzetten en draaien, muren, deuren en ramen trekken, vloeren leggen en ruimte bijkopen.
    Alles ligt op een rooster van halve vakjes. Hier zie je alvast of iets past (dezelfde regels als de server), maar de server beslist en rekent af. */
-import { _t } from './i18n.js?v=1.0.133';
+import { _t } from './i18n.js?v=1.0.134';
 import { px, py, G, maak } from './wobblydoek.js?v=1.0.0';
-import { MEUBEL, WINKEL, VLOER, MUUR, O, PER_VAK, ER, rand, vakVan, vast, verbouw, meubelDing, tweedehands, vakken } from './wobblyhuis.js?v=1.0.0';
-import { plaatje, winkelPlaatje } from './wobblyding.js?v=1.0.3';
-import { tekenKleed, vloerVak } from './wobblymeubel.js?v=1.0.0';
+import { MEUBEL, WINKEL, VLOER, MUUR, O, PER_VAK, ER, rand, vakVan, vast, verbouw, meubelDing, tweedehands, vakken } from './wobblyhuis.js?v=1.0.1';
+import { plaatje, winkelPlaatje } from './wobblyding.js?v=1.0.4';
+import { tekenKleed, vloerVak } from './wobblymeubel.js?v=1.0.1';
 const klem = (v, a, b) => Math.max(a, Math.min(b, v)), svg = (d) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
 const IC = { draai: svg('<path d="M20 11a8 8 0 1 0-2.300 5.700M20 5v6h-6"/>'), muur: svg('<path d="M3.500 6h17v12h-17ZM3.500 12h17M9 6v6M15 12v6"/>'), deur: svg('<path d="M6 21V4.500A1.500 1.500 0 0 1 7.500 3h9A1.500 1.500 0 0 1 18 4.500V21M3 21h18M14.500 12v1.500"/>'), raam: svg('<path d="M5 4h14v15H5ZM12 4v15M5 11.500h14"/>'), gum: svg('<path d="m8 20-4.500-4.500a1.500 1.500 0 0 1 0-2L13 4l7.500 7.500L12 20ZM8 20h12M8.500 8.500l7.500 7.500"/>'), plus: svg('<path d="M12 5v14M5 12h14"/>'), min: svg('<path d="M5 12h14"/>') };
 const FOUT = { hier: () => _t('Dat past hier niet.'), veel: () => _t('Er staat of ligt al te veel.'), op: () => _t('Die ligt niet meer in je opslag.'), buiten: () => _t('In een buitenmuur kan alleen een raam.'), vast: () => _t('De voordeur en de trap moeten blijven.'), staat: () => _t('Er staat nog iets in de weg.'), deur: () => _t('Dan kun je niet overal meer komen. Zet eerst ergens een deur.'), los: () => _t('Dat stuk zou los van je huis zweven.'), muur: () => _t('Dit hangt aan een buitenmuur zonder raam.'), vrij: () => _t('Voor de deur en de trap moet het vrij blijven.'), vol: () => _t('Daar staat al iets.'), geld: () => _t('Daar heb je niet genoeg Wiebels voor.'), mens: () => _t('Er staat iemand in de weg.'), slaapt: () => _t('Daar ligt iemand te slapen.'), mag: () => _t('Je mag hier niet inrichten.'), baas: () => _t('Dat kan alleen de eigenaar.') };

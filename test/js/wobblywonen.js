@@ -1,9 +1,9 @@
 /* Wobbly Neighbours: alles rond wonen: de makelaar, een huis kopen of verkopen, aanbellen, huisgenoten, de opslag en de deurwaarder.
    Hier staat alleen wat je ziet en aantikt. Of iets mag en wat het kost, beslist de gameserver. X komt van js/wobbly.js: { h, IC, paneel, sluit, meld, zeg, spel, klank, geld(), donker, inrichten, vinger } */
-import { _t } from './i18n.js?v=1.0.133';
-import { HUIZEN, SOORTEN, MEUBEL, HUISGENOTEN, MAX_VRAAG, huisVan, soortVan, nieuwPlan, vakken } from './wobblyhuis.js?v=1.0.0';
-import { winkelPlaatje } from './wobblyding.js?v=1.0.3';
-import { tekenPop, mensVan, BEWONERS } from './wobblypop.js?v=1.0.3';
+import { _t } from './i18n.js?v=1.0.134';
+import { HUIZEN, SOORTEN, MEUBEL, HUISGENOTEN, MAX_VRAAG, huisVan, soortVan, nieuwPlan, vakken } from './wobblyhuis.js?v=1.0.1';
+import { winkelPlaatje } from './wobblyding.js?v=1.0.4';
+import { tekenPop, mensVan, BEWONERS } from './wobblypop.js?v=1.0.4';
 const MAAT = { flat: [26, 7, 3.4], rij: [5, 8, 1.6], boot: [3.6, 9, 0], gracht: [8, 5, 3], vrij: [9, 8, 1.4] };
 export function maakWonen(X) {
   const { h, IC, paneel, sluit, meld, zeg, spel, klank } = X; let eigen = [], open_ = null, wachtEigen = null, wachtV = null, nodigL = []; const foto_ = new Map(), W = (n) => h('b', { class: 'wn-prijs' }, h('i', { 'aria-hidden': 'true', text: 'W' }), String(n)), knop = (t, f, kl = 'wn-licht') => h('button', { class: kl, type: 'button', text: t, onclick: f });
@@ -80,5 +80,5 @@ export function maakWonen(X) {
   }
   function gekocht(m) { const H = huisVan(m.i); klank.feest?.(); paneel('huis gekocht', _t('Gefeliciteerd!'), h('p', { class: 'wn-sub', text: _t('{0} is van jou.', H.adres) }), h('span', { class: 'wn-hfoto groot sleutel' }, foto(m.i, 380, 170)), h('p', { class: 'wn-zin', text: m.e ? _t('Er staan al een paar oude spullen. Meer koop je bij de kringloop als je gaat inrichten.') : _t('Alles wat je nog had staan, ligt in de opslag.') }), h('div', { class: 'wn-knoppen' }, h('button', { class: 'wn-groot', type: 'button', text: spel.w.huis?.id === m.i || Math.hypot(H.x - spel.P.x, H.y - spel.P.y) < 2.4 && spel.w.id === 'buiten' ? _t('Naar binnen') : _t('Mooi zo'), onclick: () => { sluit(); if (spel.w.id === 'buiten' && Math.hypot(H.x - spel.P.x, H.y - spel.P.y) < 2.4) naarBinnen(m.i); else if (!spel.w.huis) { spel.zoekt = m.i; meld(_t('{0} staat als huisje op je kaart. Loop maar naar buiten.', H.adres), 6); } } }))); }
   function das(m) { let al = 0; const doe = (ja) => { if (al) return; al = 1; zeg({ t: 'das', ja }); sluit(); }, d = paneel('das', _t('De deurwaarder'), h('div', { class: 'wn-das' }, kop(BEWONERS.das, 128, 2.5), h('div', {}, h('p', { text: _t('Goedendag. Das, deurwaarder. Voor {0} staat al een week {1} Wiebels open.', huisVan(m.i).adres, m.s) }), h('p', { text: m.kan ? _t('Betaal je nu, dan ben ik zo weer weg. Anders neem ik wat spullen mee.') : _t('Je hebt niet genoeg Wiebels, dus ik neem wat spullen mee. Je huis blijft gewoon van jou.') }))), h('div', { class: 'wn-knoppen' }, knop(_t('Neem maar iets mee'), () => doe(false), m.kan ? 'wn-licht' : 'wn-groot'), m.kan ? h('button', { class: 'wn-groot', type: 'button', onclick: () => doe(true) }, _t('Betaal'), W(m.s)) : null)); klank.deurbel?.(); d.addEventListener('close', () => { if (!al) { al = 1; zeg({ t: 'das', ja: !!m.kan }); } }); }
-  return { makelaar, kaart, label, deur, mijnHuizen, kist, bericht, mijn, beheer: (i) => { wachtEigen = i; zeg({ t: 'eigen' }); }, leeg: () => stapel.replaceChildren() };
+  return { briefje, kop, makelaar, kaart, label, deur, mijnHuizen, kist, bericht, mijn, beheer: (i) => { wachtEigen = i; zeg({ t: 'eigen' }); }, leeg: () => stapel.replaceChildren() };
 }

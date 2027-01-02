@@ -2,9 +2,9 @@
    Lijn   de verbinding: openen, en na een haperend netwerk vanzelf opnieuw
    Ik     je eigen poppetje: beweegt meteen, en schuift zacht bij naar wat de server zegt
    Ander  iemand anders: beweegt vloeiend tussen de laatste twee berichten */
-import { STAP, loopStap, vanByte } from './wobblyloop.js?v=1.0.0';
-import { WERELD } from './wobblywereld.js?v=1.0.3';
-export const VERSIE = 3, CODE = { 4001: 'elders', 4002: 'dut', 4003: 'mag', 4004: 'vol', 4010: 'versie', 4011: 'dag' };
+import { STAP, loopStap, vanByte } from './wobblyloop.js?v=1.0.1';
+import { WERELD } from './wobblywereld.js?v=1.0.4';
+export const VERSIE = 4, CODE = { 4001: 'elders', 4002: 'dut', 4003: 'mag', 4004: 'vol', 4010: 'versie', 4011: 'dag' };
 const slaap = (ms) => new Promise((r) => setTimeout(r, ms)), TAU = Math.PI * 2;
 
 export class Lijn {
