@@ -1,5 +1,5 @@
 import { _t, _ta, _df, _x, _nl, userText, lang } from './i18n.js?v=1.0.129';
-import { app as fbApp, auth, db, googleProvider, VAPID_KEY, PUSH_URL, CLOUDINARY_CLOUD, CLOUDINARY_PRESET, getMessaging, getToken, deleteToken, pushSupported } from './firebase.js?v=1.0.19';
+import { app as fbApp, auth, db, googleProvider, VAPID_KEY, PUSH_URL, CLOUDINARY_CLOUD, CLOUDINARY_PRESET, getMessaging, getToken, deleteToken, pushSupported } from './firebase.js?v=1.0.19s1';
 import { BACKEND, PB_ADDR as PB_BASE, pbLogin, pbLogout, pbDeleteAccount, pbCall, pbBeacon, pbUpload } from './db.js?v=1.0.33';
 import {
   onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword,
@@ -812,7 +812,8 @@ async function startSession(user) {
     bootMsg(_t('Verbinding maken met de server…'));
     BOOT.slow = setTimeout(() => { $('#bootRetry').hidden = true; bootMsg(_t('Verbinding maken duurt langer dan normaal…'), true); }, 9500);   // dan kun je wel uitloggen
   }, 2500);
-  try { await pbLogin(user); await ensureProfile(user); }   // stap 9: bij ?backend=pocketbase eerst een PocketBase-sessie openen
+  let dev = null;   // testsite: je apparaat tegelijk met je profiel opvragen
+  try { await pbLogin(user); dev = getDoc(devRef(user.uid, deviceId())).then((snap) => ({ snap }), (err) => ({ err })); await ensureProfile(user); }   // stap 9: bij ?backend=pocketbase eerst een PocketBase-sessie openen
   catch (e) {
     console.error(e);
     clearTimeout(BOOT.slow);
@@ -824,7 +825,7 @@ async function startSession(user) {
     return;
   }
   clearTimeout(BOOT.slow);
-  if (!(await deviceStart(user))) return;   // dit apparaat is op afstand uitgelogd
+  if (!(await deviceStart(user, dev))) return;   // dit apparaat is op afstand uitgelogd
   S.started = true; UIT.start(user.uid);
   nieuwZet(false); wegToon(0, true);
   startListeners();
@@ -13295,26 +13296,28 @@ function deviceName() {
 }
 const devRef = (uid, id) => doc(db, 'sessions', uid, 'devices', id);
 
-async function deviceStart(user) {
+async function deviceStart(user, vast) {
   DEV.id = deviceId();
   const ref = devRef(user.uid, DEV.id);
   try {
-    const snap = await getDoc(ref);
+    const v = await vast; if (v?.err) throw v.err; const snap = v?.snap || await getDoc(ref);
     if (snap.exists() && snap.data().revoked) {
       await deleteDoc(ref).catch(() => {});
       await signOut(auth);
       $('#aErr').textContent = _t('Je bent op dit apparaat uitgelogd vanaf een ander apparaat.');
       return false;
     }
-    await setDoc(ref, { name: deviceName(), createdAt: snap.exists() ? snap.data().createdAt : serverTimestamp(), lastActive: serverTimestamp(), revoked: false });
-  } catch (e) { console.warn('Apparaatlijst:', e); return true; }   // een fout hier mag inloggen nooit blokkeren
+    const mijn = DEV.beurt = {};   // niet op het opslaan wachten; het meekijken begint pas als het opgeslagen is
+    DEV.bezig = setDoc(ref, { name: deviceName(), createdAt: snap.exists() ? snap.data().createdAt : serverTimestamp(), lastActive: serverTimestamp(), revoked: false }).then(() => { if (DEV.beurt !== mijn) return;
   DEV.unsub = onSnapshot(ref, s => { if (!s.exists()) wegCheck(); else if (s.data().revoked) deviceKicked(); }, () => {});
   DEV.timer = setInterval(() => updateDoc(ref, { lastActive: serverTimestamp() }).catch(wegCheck), 30 * 60 * 1000);
+    }, (e) => console.warn('Apparaatlijst:', e));
+  } catch (e) { console.warn('Apparaatlijst:', e); }   // een fout hier mag inloggen nooit blokkeren
   return true;
 }
-function deviceStop() { DEV.loaded = false; DEV.retry = false; DEV.err = ''; DEV.unsub?.(); DEV.unsub = null; clearInterval(DEV.timer); DEV.timer = null; }
+function deviceStop() { DEV.beurt = null; DEV.loaded = false; DEV.retry = false; DEV.err = ''; DEV.unsub?.(); DEV.unsub = null; clearInterval(DEV.timer); DEV.timer = null; }
 async function deviceLogout() {
-  const uid = S.me?.uid; deviceStop();
+  const uid = S.me?.uid; deviceStop(); await DEV.bezig;   // eerst klaar met opslaan, anders staat het apparaat er na het weghalen weer
   if (uid && DEV.id) { try { await deleteDoc(devRef(uid, DEV.id)); } catch {} }
 }
 async function deviceKicked() {

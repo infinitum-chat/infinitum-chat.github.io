@@ -1,6 +1,5 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.1.0/firebase-app.js";
-import { getAuth, GoogleAuthProvider } from "https://www.gstatic.com/firebasejs/13.1.0/firebase-auth.js";
-import { initializeFirestore, memoryLocalCache, memoryLruGarbageCollector } from "https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js";
+import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence, browserPopupRedirectResolver, GoogleAuthProvider } from "https://www.gstatic.com/firebasejs/13.1.0/firebase-auth.js";
 import { getAnalytics, isSupported } from "https://www.gstatic.com/firebasejs/13.1.0/firebase-analytics.js";
 import { getMessaging, getToken, deleteToken, isSupported as messagingSupported } from "https://www.gstatic.com/firebasejs/13.1.0/firebase-messaging.js";
 
@@ -15,11 +14,22 @@ const firebaseConfig = {
 };
 
 export const app = initializeApp(firebaseConfig);
-export const auth = getAuth(app);
+/* Op telefoons en in Safari laadt Firebase eerst een verborgen Google-venster en wacht daarop. Nodig voor "Inloggen met Google" (anders blokkeert
+   Safari de popup), maar niet om te starten als je al ingelogd bent. Dan komt het pas 6 seconden na het inloggen, of meteen als het inlogscherm verschijnt. */
+const alIn = () => { try { return localStorage.getItem('infinitum-signed-in') === '1'; } catch { return false; } };
+let venster = null, vroeg = false;
+class GoogleVenster extends browserPopupRedirectResolver {
+  constructor() { super(); venster = this; }
+  get _shouldInitProactively() { vroeg = !!super._shouldInitProactively; return vroeg && !alIn(); }
+}
+export const auth = initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence], popupRedirectResolver: GoogleVenster });
+const warm = () => { if (!vroeg) return; vroeg = false; try { venster?._initialize?.(auth)?.catch?.(() => { vroeg = true; }); } catch { vroeg = true; } };
+auth.onAuthStateChanged((u) => { if (u) setTimeout(warm, 6000); else warm(); });
 // Zuinig met lezingen: de standaard-cache gooit documenten weg zodra de laatste luisteraar stopt, dus elke keer dat je van kanaal of
 // chat wisselt worden de berichten opnieuw (en betaald) opgehaald. Met de LRU-cache blijven ze in het geheugen en haalt Firestore bij
 // terugkeren binnen ~30 minuten alleen de wijzigingen op. Alleen geheugen: er wordt niets op schijf bewaard.
-export const db = initializeFirestore(app, { localCache: memoryLocalCache({ garbageCollector: memoryLruGarbageCollector() }) });
+const FS = globalThis.__infFS;   // alleen bij ?backend=firestore
+export const db = FS ? FS.initializeFirestore(app, { localCache: FS.memoryLocalCache({ garbageCollector: FS.memoryLruGarbageCollector() }) }) : {};
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
