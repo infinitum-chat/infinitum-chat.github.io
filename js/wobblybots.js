@@ -1,14 +1,16 @@
 /* Wobbly Neighbours: waar mag je staan, en hoe loop je ergens naartoe. Weet niets van het scherm. */
-import { maatVan } from './wobblywereld.js?v=1.0.3';
+import { maatVan } from './wobblywereld.js?v=1.0.4';
 const VAK = 4;
+/* een kartonnen doos: staat steeds waar d.x en d.y op dat moment zijn */
+class Doos { constructor(d) { this.d = d; } get x0() { return this.d.x; } get y0() { return this.d.y; } get x1() { return this.d.x + 1.7; } get y1() { return this.d.y + 1.3; } }
 export class Bots {
   constructor(w) {
     this.w = w; this.cel = w.cel || .5;   // hoe fijn de looproute rekent: in een huis fijner, want een deur is smal
-    this.m = new Map(); this.alles = [];
-    for (const d of w.dingen) { const m = d.mt ||= maatVan(d); if (m.vast && !m.z) this.erbij(m.r ? { x: d.x, y: d.y, r: m.r, d } : { x0: m.x0, y0: m.y0, x1: m.x1, y1: m.y1, d }); } for (const v of w.vast) this.erbij({ ...v });
+    this.m = new Map(); this.alles = []; this.dozen = [];
+    for (const d of w.dingen) { const m = d.mt ||= maatVan(d); if (d.slot) this.dozen.push(new Doos(d)); else if (m.vast && !m.z) this.erbij(m.r ? { x: d.x, y: d.y, r: m.r, d } : { x0: m.x0, y0: m.y0, x1: m.x1, y1: m.y1, d }); } for (const v of w.vast) this.erbij({ ...v });
   }
   erbij(s) { this.alles.push(s); const a = s.r ? [s.x - s.r, s.y - s.r, s.x + s.r, s.y + s.r] : [s.x0, s.y0, s.x1, s.y1]; for (let i = Math.floor(a[0] / VAK); i <= Math.floor(a[2] / VAK); i++) for (let j = Math.floor(a[1] / VAK); j <= Math.floor(a[3] / VAK); j++) { const k = i * 1000 + j; let l = this.m.get(k); if (!l) this.m.set(k, l = []); l.push(s); } }
-  rond(x, y, r) { const u = new Set(); for (let i = Math.floor((x - r) / VAK); i <= Math.floor((x + r) / VAK); i++) for (let j = Math.floor((y - r) / VAK); j <= Math.floor((y + r) / VAK); j++) for (const s of this.m.get(i * 1000 + j) || []) if (!s.d?.leeg) u.add(s); return u; }   // een lege slaapplek (d.leeg) houdt niemand tegen; de looproute gaat er wel altijd omheen
+  rond(x, y, r) { const u = new Set(); for (let i = Math.floor((x - r) / VAK); i <= Math.floor((x + r) / VAK); i++) for (let j = Math.floor((y - r) / VAK); j <= Math.floor((y + r) / VAK); j++) for (const s of this.m.get(i * 1000 + j) || []) if (!s.d?.leeg) u.add(s); for (const s of this.dozen) if (!s.d.leeg && s.x0 < x + r && s.x1 > x - r && s.y0 < y + r && s.y1 > y - r) u.add(s); return u; }   // wat er niet staat (d.leeg), houdt niemand tegen
   /* hoe diep zit een rondje in een vorm: [hoever, richting x, richting y] of niets */
   static in_(s, x, y, r) {
     if (s.r) { const dx = x - s.x, dy = y - s.y, a = Math.hypot(dx, dy), d = s.r + r - a; return d > 0 ? (a > 1e-6 ? [d, dx / a, dy / a] : [d, 1, 0]) : null; }
@@ -22,9 +24,12 @@ export class Bots {
     return { x, y, raak };
   }
   /* ---------- de weg zoeken ---------- */
-  rooster() {
-    if (this.g) return this.g; const CEL = this.cel, B = Math.ceil(this.w.b / CEL), D = Math.ceil(this.w.d / CEL), v = new Uint8Array(B * D).fill(1), R = .33; for (const l of this.w.grond) { const k = l.weg ? 2 : l.brug || l.m === 'zebra' ? 1 : 0; if (!k || !l.r) continue; for (let j = Math.max(0, Math.floor(l.r[1] / CEL)); j < Math.min(D, l.r[3] / CEL); j++) for (let i = Math.max(0, Math.floor(l.r[0] / CEL)); i < Math.min(B, l.r[2] / CEL); i++) v[j * B + i] = k; }
-    for (const s of this.alles) { const a = s.r ? [s.x - s.r, s.y - s.r, s.x + s.r, s.y + s.r] : [s.x0, s.y0, s.x1, s.y1]; for (let j = Math.max(0, Math.floor((a[1] - R) / CEL)); j <= Math.min(D - 1, (a[3] + R) / CEL); j++) for (let i = Math.max(0, Math.floor((a[0] - R) / CEL)); i <= Math.min(B - 1, (a[2] + R) / CEL); i++) if (Bots.in_(s, (i + .5) * CEL, (j + .5) * CEL, R)) v[j * B + i] = 0; }
+  /* dozen kun je verschuiven, dus die tekenen we er elke keer los overheen. w.dv telt op zodra er een doos verandert */
+  rooster() { if (!this.dozen.length) return this.vastRooster(); const dv = this.w.dv || 0; if (this.gd && this.gdv === dv) return this.gd; const { B, D, v } = this.vastRooster(), n = v.slice(); for (const s of this.dozen) if (!s.d.leeg) this.stempel(n, B, D, s); this.gdv = dv; return (this.gd = { B, D, v: n }); }
+  stempel(v, B, D, s) { const R = .33, CEL = this.cel, a = s.r ? [s.x - s.r, s.y - s.r, s.x + s.r, s.y + s.r] : [s.x0, s.y0, s.x1, s.y1]; for (let j = Math.max(0, Math.floor((a[1] - R) / CEL)); j <= Math.min(D - 1, (a[3] + R) / CEL); j++) for (let i = Math.max(0, Math.floor((a[0] - R) / CEL)); i <= Math.min(B - 1, (a[2] + R) / CEL); i++) if (Bots.in_(s, (i + .5) * CEL, (j + .5) * CEL, R)) v[j * B + i] = 0; }
+  vastRooster() {
+    if (this.g) return this.g; const CEL = this.cel, B = Math.ceil(this.w.b / CEL), D = Math.ceil(this.w.d / CEL), v = new Uint8Array(B * D).fill(1); for (const l of this.w.grond) { const k = l.weg ? 2 : l.brug || l.m === 'zebra' ? 1 : 0; if (!k || !l.r) continue; for (let j = Math.max(0, Math.floor(l.r[1] / CEL)); j < Math.min(D, l.r[3] / CEL); j++) for (let i = Math.max(0, Math.floor(l.r[0] / CEL)); i < Math.min(B, l.r[2] / CEL); i++) v[j * B + i] = k; }
+    for (const s of this.alles) this.stempel(v, B, D, s);
     return (this.g = { B, D, v });
   }
   dichtbij(x, y, max = 14) { const { B, D, v } = this.rooster(), CEL = this.cel, ci = Math.floor(x / CEL), cj = Math.floor(y / CEL); for (let r = 0; r <= max; r++) { let b = -1, bd = 1e9; for (let j = cj - r; j <= cj + r; j++) for (let i = ci - r; i <= ci + r; i++) { if (Math.max(Math.abs(i - ci), Math.abs(j - cj)) !== r || i < 0 || j < 0 || i >= B || j >= D || !v[j * B + i]) continue; const d = Math.hypot((i + .5) * CEL - x, (j + .5) * CEL - y); if (d < bd) { bd = d; b = j * B + i; } } if (b >= 0) return b; } return -1; }

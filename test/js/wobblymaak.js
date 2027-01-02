@@ -1,6 +1,6 @@
 /* Wobbly Neighbours: je poppetje maken, en later andere kleren aandoen bij je doos. Links zie je jezelf, rechts kies je: per onderdeel een tabblad met plaatjes. */
-import { _t } from './i18n.js?v=1.0.133';
-import { tekenPop, mensVan, HUID, HAAR } from './wobblypop.js?v=1.0.3';
+import { _t } from './i18n.js?v=1.0.134';
+import { tekenPop, mensVan, HUID, HAAR } from './wobblypop.js?v=1.0.4';
 import { DEEL, UITERLIJK, JONG, OUD, leeftijd, metLeeftijd } from './wobblylijf.js?v=1.0.0';
 /* per onderdeel: hoe het tabblad heet, hoe de keuzes heten, en welk stukje van het poppetje je op het plaatje ziet [midden, hoe hoog, hoek, wat er even af mag] */
 const T = {

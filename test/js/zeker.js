@@ -1,7 +1,7 @@
 /* "Weet je het zeker?" in de stijl van Infinitum, in plaats van het grijze venster van de browser.
    if (!await zeker(_t('Deze post verwijderen? De reacties gaan ook weg.'), _t('Verwijderen'))) return;
    ja = wat er op de knop staat. Staat er niets, dan is het geen rode knop maar gewoon Doorgaan. De vraag wordt vet, wat erachter staat klein. */
-import { _t } from './i18n.js?v=1.0.133';
+import { _t } from './i18n.js?v=1.0.134';
 let bezig = null;
 const el = (tag, o = {}, ...k) => { const e = Object.assign(document.createElement(tag), o); e.append(...k); return e; };
 // zelfde venster met een invulveld; geeft de tekst terug, of null bij Annuleren

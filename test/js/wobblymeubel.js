@@ -1,7 +1,7 @@
 /* Wobbly Neighbours: de meubels, de muren en de vloer van een huis, getekend in code.
    Een meubel is een paar blokken, tonnen en bollen in zijn eigen vakje: x van links naar rechts, y van achter naar voren. Draaien gaat vanzelf: Stuk rekent uit waar alles komt, welke kant je ziet en wat er het eerst getekend moet worden. */
 import { G, px, py, maak, toeval, donker, licht as helder, meng, rr } from './wobblydoek.js?v=1.0.0';
-import { MEUBEL, MUUR, O, rand, ER, vakVan } from './wobblyhuis.js?v=1.0.0';
+import { MEUBEL, MUUR, O, rand, ER, vakVan } from './wobblyhuis.js?v=1.0.1';
 const WIT = '#fbf6ea', HOUT = '#a9774a', STAAL = '#8d95a5', GROEN = '#4f9a57', T2 = Math.PI * 2;
 /* welke eigen kant je ziet aan de kant die naar linksonder (Y) en rechtsonder (X) kijkt */
 const ZIE_Y = ['voor', 'links', 'achter', 'rechts'], ZIE_X = ['rechts', 'voor', 'links', 'achter'];
@@ -94,7 +94,7 @@ export const tekenKleed = (g, q, o = 0) => { const [c, B, D] = opGrond(g, q, o);
 /* ---------- muren ---------- */
 const PL = '#fff6e6';
 export function tekenMuur(g, d, raam) {
-  const X = d.as === 'n', L = d.v.length, k = MUUR[d.k], D = .14, z = d.hg, vlak = (h) => (X ? g.muurY(0, D, h) : g.muurX(D, L, h)), blok = (a, b, z0, z1, f, r = .28) => (X ? g.blok(a, 0, z0, b, D, z1, f, r, 1.2) : g.blok(0, a, z0, D, b, z1, f, r, 1.2)), op = (i) => (X ? i : L - 1 - i), kz = [PL, k, donker(k, .1)];
+  const X = d.as === 'n', L = d.v.length, k = MUUR[d.k] || d.k, D = .14, z = d.hg, vlak = (h) => (X ? g.muurY(0, D, h) : g.muurX(D, L, h)), blok = (a, b, z0, z1, f, r = .28) => (X ? g.blok(a, 0, z0, b, D, z1, f, r, 1.2) : g.blok(0, a, z0, D, b, z1, f, r, 1.2)), op = (i) => (X ? i : L - 1 - i), kz = [PL, k, donker(k, .1)];
   if (z > 2.5) { blok(0, L, 0, z, [PL, k, donker(k, .1)], .2); const c = vlak(z), f = X ? k : donker(k, .1); c.fillStyle = f; c.fillRect(0, 0, L, z); c.fillStyle = helder(f, .25); for (let i = 0; i < L * 2; i++) c.fillRect(i * .5 + .2, 0, .1, z); const s = c.createLinearGradient(0, 0, 0, .5); s.addColorStop(0, 'rgba(70,40,90,.16)'); s.addColorStop(1, 'rgba(70,40,90,0)'); c.fillStyle = s; c.fillRect(0, 0, L, .5); rr(c, 0, z - .2, L, .2, .01, PL, donker(PL, .25), .02); for (let i = 0; i < L; i++) if (d.v[i] === 'r') raam(c, op(i) + .15, .62, .7, 1, { nacht: g.nacht, aan: 0, v: 2 }); return; }
   if (z < .5) { blok(0, L, 0, z, [helder(HOUT, .25), HOUT, donker(HOUT, .15)], .35); for (let i = 0; i < L; i++) if (d.v[i] === 'r') blok(i + .14, i + .86, z, z + .05, '#a9dcea', .3); return; }
   if (d.v === 'd') { blok(0, .13, 0, z, kz); blok(.87, 1, 0, z, kz); blok(0, 1, z - .16, z, kz); return; }
@@ -111,10 +111,12 @@ export function tekenTrap(g, d) {
 const VL = {
   a: (x) => hout(x, '#d9a86c'), b: (x) => hout(x, '#96623f'), j: (x) => { x.fillStyle = '#c99a5f'; x.fillRect(0, 0, 1, 1); x.strokeStyle = donker('#c99a5f', .25); x.lineWidth = .018; for (const [a, f] of [[0, .08], [.5, 0]]) { x.fillStyle = helder('#c99a5f', f ? .14 : .02); for (let i = -2; i < 4; i++) { x.beginPath(); const y = i * .25; if (!a) { x.moveTo(0, y); x.lineTo(.5, y + .5); x.lineTo(.5, y + .75); x.lineTo(0, y + .25); } else { x.moveTo(.5, y + .5); x.lineTo(1, y); x.lineTo(1, y + .25); x.lineTo(.5, y + .75); } x.closePath(); if (i % 2) x.fill(); x.stroke(); } } },
   c: (x) => tegels(x, '#f7f3ea', '#eef1ee'), d: (x) => tegels(x, '#fbf6ea', '#4b4658'), g: (x) => tegels(x, '#d8cfae', '#cfc49c'), h: (x, R) => { x.fillStyle = '#b9b6b4'; x.fillRect(0, 0, 1, 1); for (let i = 0; i < 5; i++) { x.fillStyle = i % 2 ? 'rgba(255,255,255,.12)' : 'rgba(60,50,80,.07)'; x.beginPath(); x.arc(R(), R(), .1 + R() * .14, 0, 7); x.fill(); } },
+  /* het ziekenhuis en de Snuffelschuur: deze staan niet in de winkel */ k: (x, R) => zeil(x, '#d5ebe4', '#bcdcd3', R), l: (x, R) => zeil(x, '#e4ecf2', '#cbd9e4', R), m: (x) => tegels(x, '#f4f8f7', '#e6f0ee'), n: (x, R) => zeil(x, '#c3cfdc', '#aebccc', R), o: (x) => hout(x, '#b98d62'),
   e: (x, R) => tapijt(x, '#7fb58a', R), f: (x, R) => tapijt(x, '#cf6a5c', R), i: (x, R) => tapijt(x, '#6f93c4', R)
 };
 function hout(x, k) { x.fillStyle = k; x.fillRect(0, 0, 1, 1); for (let i = 0; i < 4; i++) { x.fillStyle = [helder(k, .08), k, donker(k, .05), helder(k, .14)][i]; x.fillRect(0, i * .25, 1, .25); } x.strokeStyle = donker(k, .2); x.lineWidth = .016; x.beginPath(); for (let i = 0; i < 4; i++) { x.moveTo(0, i * .25); x.lineTo(1, i * .25); const s = [.2, .7, .45, .95][i]; x.moveTo(s, i * .25); x.lineTo(s, i * .25 + .25); } x.stroke(); }
 function tegels(x, a, b) { for (const [i, j] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { x.fillStyle = (i + j) % 2 ? b : a; x.fillRect(i * .5, j * .5, .5, .5); } x.strokeStyle = 'rgba(90,70,110,.16)'; x.lineWidth = .016; x.strokeRect(0, 0, .5, .5); x.strokeRect(.5, .5, .5, .5); }
+function zeil(x, k, v, R) { x.fillStyle = k; x.fillRect(0, 0, 1, 1); x.fillStyle = v; for (let i = 0; i < 26; i++) { x.beginPath(); x.ellipse(R(), R(), .02, .012, R() * 3, 0, 7); x.fill(); } }
 function tapijt(x, k, R) { x.fillStyle = k; x.fillRect(0, 0, 1, 1); for (let i = 0; i < 22; i++) { x.fillStyle = i % 2 ? helder(k, .18) : donker(k, .09); x.beginPath(); x.arc(R(), R(), .018, 0, 7); x.fill(); } }
 /* één vakje vloer, voor in de winkel */
 export const vloerVak = (c, soort) => VL[soort](c, toeval(soort.charCodeAt(0)));
@@ -124,5 +126,5 @@ export function vloer(w, schaal, nacht) {
   /* de dikke rand eronder */ cel((x, y) => { if (!er(x, y + 1)) g.veel([[O + x, O + y + 1, 0], [O + x + 1, O + y + 1, 0], [O + x + 1, O + y + 1, -.34], [O + x, O + y + 1, -.34]], '#8a6250', 0); if (!er(x + 1, y)) g.veel([[O + x + 1, O + y + 1, 0], [O + x + 1, O + y, 0], [O + x + 1, O + y, -.34], [O + x + 1, O + y + 1, -.34]], '#6d4a45', 0); });
   const tegel = {}, ps = 96; cel((x, y) => { const s = l.v[y * S.b + x]; let t = tegel[s]; if (!t) { t = tegel[s] = maak(ps, ps); const c = t.getContext('2d'); c.scale(ps, ps); vloerVak(c, s); } const c = g.grond(O + x, O + y); c.drawImage(t, -.006, -.006, 1.012, 1.012); });
   /* een beetje schaduw langs de achtermuren */ cel((x, y) => { const c = g.grond(O + x, O + y); if (rand(S, l, 'n', x, y).t) { const q = c.createLinearGradient(0, 0, 0, .5); q.addColorStop(0, 'rgba(58,35,80,.2)'); q.addColorStop(1, 'rgba(58,35,80,0)'); c.fillStyle = q; c.fillRect(0, 0, 1, .5); } if (rand(S, l, 'w', x, y).t) { const q = c.createLinearGradient(0, 0, .5, 0); q.addColorStop(0, 'rgba(58,35,80,.16)'); q.addColorStop(1, 'rgba(58,35,80,0)'); c.fillStyle = q; c.fillRect(0, 0, .5, 1); } });
-  for (const q of l.s) if (MEUBEL[q[1]].plat) tekenKleed(g, q, O); for (const d of w.dingen) if (d.t === 'meubel' && !MEUBEL[d.s].wand) { const c = g.grond(d.x, d.y); c.fillStyle = 'rgba(58,35,80,.17)'; c.beginPath(); c.roundRect(-.05, -.03, d.b + .15, d.d + .13, .12); c.fill(); } return { c: doek, s: schaal, ...k };
+  for (const q of l.s) if (MEUBEL[q[1]].plat) tekenKleed(g, q, O); for (const d of w.dingen) if (!/^(muur|mat|zwand|wentel)$/.test(d.t) && !MEUBEL[d.s]?.wand) { const m = d.mt, c = g.grond(m ? m.x0 : d.x, m ? m.y0 : d.y); c.fillStyle = 'rgba(58,35,80,.17)'; c.beginPath(); c.roundRect(-.05, -.03, (m ? m.x1 - m.x0 : d.b) + .15, (m ? m.y1 - m.y0 : d.d) + .13, .12); c.fill(); } return { c: doek, s: schaal, ...k };
 }

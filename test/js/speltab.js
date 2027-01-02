@@ -1,5 +1,5 @@
-import { _t, _x } from './i18n.js?v=1.0.133';
-import { EIGEN, createPagina, eigenIc, zetInst, inst } from './spellen.js?v=1.0.46';
+import { _t, _x } from './i18n.js?v=1.0.134';
+import { EIGEN, createPagina, eigenIc, zetInst, inst } from './spellen.js?v=1.0.47';
 import { plaat } from './maydaykaart.js?v=1.0.1';
 /* Het tabblad Games (pb377): Quiz, Tag (pb394), Mayday Madness (pb412) en Wobbly Neighbours (pb422, met een eigen gameserver). Elk spel is een eigen pagina (games/quiz/, games/tag/, games/mayday/ en games/wobbly/); in de app staat die in een vak, zodat bellen
    en meldingen gewoon doorlopen. Dat vak praat met de server via __infQuiz hieronder, want de app is al ingelogd.
@@ -27,7 +27,7 @@ export function createSpel(X) {
   function speelt(o) { if (!o && !nuSpel) return; nuSpel = o || null; api('speelt', { ap: 1, dev: X.deviceId(), ...(o || { uit: true }) }).catch(() => {}); }
   function teken() {
     const m = $('#main'); frame = null; heel(); if (!open) { m.replaceChildren(PAG.maak(st.licht, loopt)); kijk(); return; }
-    frame = h('iframe', { class: 'gm-fr', title: EIGEN[spel].naam(), allow: 'autoplay; encrypted-media; clipboard-write; screen-wake-lock; web-share; gamepad; fullscreen', src: 'games/' + spel + '/' + (plek ? '?' + plek : '') }); m.replaceChildren(h('div', { class: 'pane gm vol' }, frame));
+    frame = h('iframe', { class: 'gm-fr', title: EIGEN[spel].naam(), allow: 'autoplay; encrypted-media; clipboard-write; screen-wake-lock; web-share; gamepad; fullscreen; microphone', src: 'games/' + spel + '/' + (plek ? '?' + plek : '') }); m.replaceChildren(h('div', { class: 'pane gm vol' }, frame));
   }
   // weg van het tabblad: onthouden waar je was, zodat je daar verder gaat (het spel zelf loopt door op de server)
   function rust() { heel(); speelt(null); if (!frame) return; try { const s = frame.contentWindow.location.search; plek = /^\?(code=\d{6}|[qm]=\w{12}|maak=[a-z0-9]{15})/.test(s) ? s.slice(1) : ''; } catch { plek = ''; } frame = null; }

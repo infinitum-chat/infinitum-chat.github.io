@@ -1,11 +1,11 @@
 /* Tag: praten met de server en met elkaar (POST /api/tag, pb394).
    Eén speler is de host; iedereen heeft een lijn met de host. Die loopt rechtstreeks (WebRTC). In een openbare lobby gaat hij via TURN, zodat niemand het internetadres van een ander kan zien.
    Lukt rechtstreeks niet (of is TURN er niet), dan geeft de server de berichten door. Alles begint via de server, dus je hoeft nergens op te wachten. */
-import { _t, _x } from './i18n.js?v=1.0.133';
-import { ls, id } from './quizui.js?v=1.0.52';
+import { _t, _x } from './i18n.js?v=1.0.134';
+import { ls, id } from './quizui.js?v=1.0.53';
 // Mayday Madness en Wobbly Neighbours gebruiken dit bestand ook: data-spel op <html> zegt om welk spel het gaat (pb412)
 export const SPEL = document.documentElement.dataset.spel || 'tag'; const PAD = '/api/' + SPEL;
-export const PB = 'https://infinitum-db.tail15ab2e.ts.net'; const WORKER = 'https://infinitum-push.someoeneheilig.workers.dev', STUN = [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }];
+export const PB = 'https://infinitum-db.tail15ab2e.ts.net'; export const WORKER = 'https://infinitum-push.someoeneheilig.workers.dev', STUN = [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }];
 export const brug = (() => { try { return window.parent !== window && window.parent.__infQuiz?.[SPEL] ? window.parent.__infQuiz : null; } catch { return null; } })();
 export const IK = { uid: '', naam: '', mod: false, mag: false, open: true, st: {}, pop: '' }; let token = '', user = null;
 export const DEV = (() => { let d = ls.get('infinitum-tag-dev', ''); if (!d) { d = id(16); ls.set('infinitum-tag-dev', d); } return d; })();
