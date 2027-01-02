@@ -93,7 +93,7 @@ kbd { display: inline-block; min-width: 26px; padding: 1px 7px 2px; border: 2px 
 .wn-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
 .wn-tabs button { min-height: 38px; padding: 5px 13px 6px; border: 2.5px solid transparent; border-radius: 99px; background: rgba(75, 53, 84, .1); font-size: 15px; white-space: nowrap; }
 .wn-tabs button:hover { background: rgba(75, 53, 84, .18); }
-.wn-tabs [aria-selected=true] { border-color: var(--inkt); background: #ffd34d; font-weight: 600; }
+.wn-tabs button[aria-selected=true] { border-color: var(--inkt); background: #ffd34d; font-weight: 600; }
 .wn-vak { display: grid; grid-template-columns: repeat(5, 1fr); align-content: start; gap: 8px; min-height: 168px; }
 .wn-vak > button { position: relative; aspect-ratio: 1; padding: 0; border: 3px solid rgba(75, 53, 84, .18); border-radius: 17px; background: #e9f3d8; overflow: hidden; transition: transform .15s; }
 .wn-vak > button:hover { border-color: rgba(75, 53, 84, .45); }
@@ -181,6 +181,147 @@ a.wn-rij { color: inherit; text-decoration: none; }
 .wn-jij::after { content: ''; position: absolute; left: 50%; top: 100%; margin-left: -5px; border: 5px solid transparent; border-top-color: var(--inkt); }
 @keyframes wn-dans { to { margin-top: -5px; } }
 .wn-hint { margin: 14px 0 0; text-align: center; font-size: 15px; }
+/* ---------- huizen ---------- */
+.wn-munt.fles .wn-pic { border: 0; background: none; color: #3f7a55; width: 22px; height: 22px; }
+.wn-munt.fles { gap: 2px; }
+.wn-rij > i { flex: none; width: 24px; height: 24px; }
+.wn-prijs { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wn-prijs i { display: grid; place-items: center; flex: none; width: 21px; height: 21px; border: 2px solid #8a6a1f; border-radius: 50%; background: #ffd34d; color: #7a5a10; font: 700 11px/1 Fredoka, sans-serif; }
+.wn-groot .wn-prijs { margin-left: 10px; }
+.wn-groot:disabled, .wn-licht:disabled { opacity: .5; cursor: default; }
+.wn-sub { margin: -12px 0 14px; }
+.wn-paneel.makelaar { width: min(850px, calc(100vw - 28px)); overflow: hidden; }
+.wn-paneel.makelaar[open] { display: grid; grid-template-rows: auto auto auto minmax(0, 1fr); }
+.wn-tabs button[aria-pressed=true] { border-color: var(--inkt); background: #ffd34d; font-weight: 600; }
+.wn-huizen { display: grid; grid-auto-rows: max-content; grid-template-columns: repeat(auto-fill, minmax(224px, 1fr)); gap: 16px; margin: 16px -10px -14px; padding: 4px 10px 14px; overflow: auto; }
+.wn-hkaart { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 1px 8px; align-self: start; padding: 0 0 11px; border: 3px solid var(--inkt); border-radius: 16px; background: #fff; text-align: left; overflow: hidden; transition: transform .15s; }
+.wn-hkaart:hover { transform: translateY(-3px); background: #fff3cf; }
+.wn-hkaart > b:first-of-type { padding-left: 12px; font-weight: 600; font-size: 17px; }
+.wn-hkaart small { grid-row: 3; padding-left: 12px; color: #6d5a78; font-size: 14px; }
+.wn-hkaart .wn-prijs { grid-column: 2; grid-row: 2 / span 2; padding-right: 12px; font-size: 17px; }
+.wn-hfoto { display: block; grid-column: 1 / -1; height: 124px; margin-bottom: 7px; background: #a9d98a; overflow: hidden; }
+.wn-hfoto canvas { display: block; width: 100%; height: 100%; object-fit: cover; animation: wn-in .3s; }
+.wn-hfoto.groot { height: 170px; margin: 0; border: 3px solid var(--inkt); border-radius: 18px; }
+.wn-paneel.huis { width: min(440px, calc(100vw - 28px)); }
+.wn-weet { margin: 14px 0 0; padding-left: 20px; line-height: 1.55; }
+.wn-zin { min-height: 23px; margin: 12px 0 0; font-weight: 600; text-align: center; text-wrap: balance; }
+.huis .wn-knoppen { margin-top: 10px; flex-wrap: wrap; gap: 10px 14px; }
+.huis .wn-groot { display: inline-flex; align-items: center; padding: 9px 24px 11px; font-size: 19px; }
+.wn-link { display: block; margin: 14px auto -8px; padding: 6px 12px; border: 0; background: none; text-decoration: underline; text-underline-offset: 3px; }
+.wn-leeg { margin: 18px 0; text-align: center; text-wrap: balance; }
+.wn-paneel.bellen { width: min(400px, calc(100vw - 28px)); }
+.wn-bellen { display: grid; gap: 8px; }
+.wn-bellen > button { display: flex; align-items: center; gap: 13px; min-height: 58px; padding: 8px 14px; border: 2.5px solid var(--inkt); border-radius: 14px; background: #fff; text-align: left; }
+.wn-bellen > button:hover { background: #ffe9a3; }
+.wn-bellen span { flex: 1; min-width: 0; }
+.wn-bellen b { font-weight: 600; }
+.wn-bellen span b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wn-bellen small { display: block; color: #6d5a78; }
+.wn-bellen > button > i { flex: none; width: 26px; height: 26px; }
+.wn-belletje { border: 3px solid #a8875a; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #fff, #f1e3c4 45%, #d9c193); box-shadow: 0 0 0 2px var(--inkt); }
+.wn-paneel.beheer { width: min(520px, calc(100vw - 28px)); overflow: hidden; }
+.wn-paneel.beheer[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.wn-bh { margin: 0 -14px -14px; padding: 0 14px 14px; overflow: auto; }
+.wn-bh section + section { margin-top: 18px; padding-top: 16px; border-top: 2px dashed rgba(75, 53, 84, .22); }
+.wn-bh h3, .wb-vak h3 { margin: 0 0 9px; font-size: 18px; font-weight: 600; }
+.wn-bh p { margin: 0 0 10px; }
+.wn-bh .wn-licht { padding: 8px 18px 9px; }
+.wn-bh .wn-groot { display: inline-flex; align-items: center; padding: 8px 22px 10px; font-size: 18px; }
+.wn-licht.zeker { background: #ffb9a8; }
+.wn-klein { font-size: 14px; color: #6d5a78; }
+.wn-keuze { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+.wn-keuze button { padding: 9px 13px 10px; border: 2.5px solid rgba(75, 53, 84, .22); border-radius: 15px; background: #fff; text-align: left; }
+.wn-keuze button:hover { border-color: rgba(75, 53, 84, .5); }
+.wn-keuze [aria-checked=true] { border-color: var(--inkt); background: #ffe9a3; }
+.wn-keuze b { display: block; font-weight: 600; }
+.wn-keuze small { display: block; font-size: 13.500px; line-height: 1.3; }
+.wn-wie { display: grid; gap: 7px; margin: 0 0 11px; padding: 0; list-style: none; }
+.wn-wie li { display: flex; align-items: center; gap: 9px; padding: 4px 5px 4px 14px; border-radius: 99px; background: rgba(75, 53, 84, .08); }
+.wn-wie span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wn-wie small { color: #6d5a78; }
+.wn-min { flex: none; width: 36px; height: 36px; margin-left: auto; padding: 8px; border: 0; border-radius: 50%; background: none; }
+.wn-min:hover { background: rgba(229, 72, 77, .2); }
+.wn-min svg { display: block; }
+.wn-vrienden { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 9px; }
+.wn-vrienden:empty { display: none; }
+.wn-chip { min-height: 38px; padding: 4px 14px 5px; border: 2.5px solid var(--inkt); border-radius: 99px; background: #fff; }
+.wn-chip:hover { background: #ffd34d; }
+.wn-vink { display: flex; align-items: center; gap: 10px; margin-top: 12px; min-height: 40px; cursor: pointer; }
+.wn-vink input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: #ff8a3d; }
+.wn-vraag { display: flex; gap: 9px; margin-bottom: 9px; }
+.wn-vraag input { flex: 1; min-width: 0; width: 120px; height: 46px; padding: 0 14px; border: 2.5px solid var(--inkt); border-radius: 13px; background: #fff; color: inherit; font: inherit; font-size: 17px; -webkit-user-select: auto; user-select: auto; }
+.wn-paneel.kist { width: min(560px, calc(100vw - 28px)); }
+.wn-spullen { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 9px; max-height: 46vh; overflow: auto; }
+.wn-spul, .wb-ding { position: relative; display: grid; justify-items: center; align-content: start; gap: 2px; padding: 6px 5px 8px; border: 2.5px solid rgba(75, 53, 84, .18); border-radius: 14px; background: #fff; text-align: center; }
+.wn-spul > i { display: block; width: 52px; margin: 11px 0; }
+.wn-spul small, .wb-ding small { font-size: 13px; line-height: 1.2; }
+.wn-spul > b, .wb-tel { position: absolute; right: 5px; top: 4px; padding: 0 7px 1px; border-radius: 99px; background: var(--inkt); color: #fff; font-size: 12.500px; font-weight: 600; }
+.wn-das { display: flex; align-items: center; gap: 18px; }
+.wn-paneel.das { width: min(480px, calc(100vw - 28px)); }
+.wn-das canvas { flex: none; border-radius: 20px; background: #dfd8ec; }
+.wn-das p { margin: 0 0 10px; }
+.das .wn-groot { display: inline-flex; align-items: center; font-size: 19px; }
+/* kaartjes die vanzelf verschijnen: er staat iemand voor je deur, of je bent gevraagd om te komen wonen */
+.wn-stapel { position: absolute; left: 50%; top: calc(18px + var(--sat)); z-index: 2; display: grid; gap: 10px; transform: translateX(-50%); }
+.wn-stapel:not(:empty) ~ .wn-meld { top: auto; bottom: calc(96px + var(--sab)); }
+.wn-brief { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 4px 13px; width: min(390px, 92vw); padding: 11px 16px 13px 12px; border: 3px solid var(--inkt); border-radius: 20px; background: var(--papier); box-shadow: 0 5px 0 var(--inkt); animation: wn-pan .35s cubic-bezier(.3, 1.5, .5, 1); pointer-events: auto; }
+.wn-brief canvas, .wn-bi { grid-row: 1 / span 2; width: 64px; height: 64px; border-radius: 16px; background: #dcefc3; }
+.wn-bi { padding: 12px; }
+.wn-brief p { margin: 0; line-height: 1.3; }
+.wn-brief > div { display: flex; gap: 8px; }
+.wn-ja, .wn-nee { min-height: 40px; padding: 4px 16px 5px; border: 2.5px solid var(--inkt); border-radius: 99px; background: #fff; font-weight: 600; }
+.wn-ja { background: #8fdc86; }
+.wn-thuis { position: absolute; transform: translate(-50%, -50%); width: 30px; height: 30px; padding: 4px; border: 2.5px solid var(--inkt); border-radius: 50%; background: #ffd34d; line-height: 0; pointer-events: none; }
+.wn-thuis.zoek { background: #ff6b4a; color: #fff; }
+/* ---------- inrichten: paneel aan de zijkant, op een staand scherm onderaan ---------- */
+.wn-bouw { position: fixed; z-index: 6; right: 0; top: 0; bottom: 0; width: 332px; display: grid; grid-template-rows: auto minmax(0, 1fr); padding: calc(14px + var(--sat)) calc(14px + var(--sar)) calc(12px + var(--sab)) 16px; border-left: 4px solid var(--inkt); background: var(--papier); animation: wb-in .28s ease-out; }
+@keyframes wb-in { from { transform: translateX(100%); } }
+.wb-kop { display: flex; align-items: center; justify-content: space-between; margin-bottom: 11px; }
+.wb-kop h2 { margin: 0; font-size: 24px; line-height: 1.1; }
+.wb-klaar { min-height: 42px; padding: 5px 20px 7px; border: 3px solid var(--inkt); border-radius: 99px; background: #8fdc86; font-weight: 600; }
+.wb-lijf { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; }
+.wb-tabs { flex-wrap: nowrap; }
+.wb-tabs button { flex: 1 1 auto; padding-inline: 8px; }
+.wb-vak { display: flex; flex-direction: column; min-height: 0; margin-top: 12px; overflow: auto; }
+.wb-vak > p { margin: 10px 0 0; }
+.wb-vak h3 { margin-top: 18px; }
+.wb-vak > .wb-k { align-self: start; margin-top: 12px; }
+.wb-over { font-weight: 600; }
+.wb-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.wb-chips button { min-height: 34px; padding: 3px 11px 4px; border: 2px solid rgba(75, 53, 84, .25); border-radius: 99px; background: #fff; font-size: 14px; }
+.wb-chips [aria-pressed=true] { border-color: var(--inkt); background: var(--inkt); color: #fff; }
+.wb-ding canvas, .wn-spul canvas { display: block; width: 96px; height: 70px; object-fit: contain; }
+.wb-lijst { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; gap: 8px; flex: 1; min-height: 0; margin-top: 11px; padding: 2px 2px 8px; overflow: auto; }
+.wb-ding:hover, .vloeren button:hover { border-color: rgba(75, 53, 84, .5); }
+.wb-ding[aria-pressed=true], .vloeren [aria-checked=true] { border-color: var(--inkt); background: #ffe9a3; }
+.wb-ding.duur .wn-prijs { opacity: .5; }
+.wb-ding .wn-prijs { font-size: 15px; }
+.wb-lijst > .wn-leeg { grid-column: 1 / -1; }
+.wb-kleuren { display: flex; flex-wrap: wrap; gap: 9px; padding: 4px; }
+.wb-kleuren button { width: 40px; height: 40px; padding: 0; border: 3px solid #fff; border-radius: 50%; background: var(--kl); box-shadow: 0 0 0 2px rgba(75, 53, 84, .28); }
+.wb-kleuren [aria-checked=true] { box-shadow: 0 0 0 4px var(--inkt); }
+.wb-kleuren.klein { grid-column: 1 / -1; padding: 5px 4px 8px; }
+.wb-gereed { display: flex; flex-wrap: wrap; gap: 8px; }
+.wb-gereed button { display: grid; justify-items: center; gap: 2px; flex: 1 0 62px; padding: 8px 4px 7px; border: 2.5px solid rgba(75, 53, 84, .2); border-radius: 15px; background: #fff; font-size: 13.500px; }
+.wb-gereed i { width: 28px; height: 28px; }
+.wb-gereed [aria-checked=true] { border-color: var(--inkt); background: #ffd34d; }
+.vloeren { flex: none; grid-template-columns: repeat(3, 1fr); }
+.vloeren button { padding: 6px 4px 7px; border: 2.5px solid rgba(75, 53, 84, .18); border-radius: 14px; background: #fff; }
+.vloeren canvas { display: block; width: 100%; height: 44px; object-fit: cover; border-radius: 8px; }
+.vloeren small { display: block; margin-top: 4px; font-size: 13px; line-height: 1.15; }
+.wb-balk { position: fixed; z-index: 6; left: calc(50% - var(--wbx, 0px) / 2); bottom: calc(18px + var(--wby, 0px) + var(--sab)); display: flex; align-items: center; gap: 8px; max-width: calc(100vw - var(--wbx, 0px) - 16px); padding: 8px 10px 9px 18px; border: 3px solid var(--inkt); border-radius: 22px; background: var(--papier); box-shadow: 0 5px 0 var(--inkt); transform: translateX(-50%); white-space: nowrap; }
+.wb-n { margin-right: 6px; font-weight: 600; }
+.wb-k { display: inline-flex; align-items: center; gap: 7px; min-height: 42px; padding: 5px 14px 6px; border: 2.5px solid var(--inkt); border-radius: 99px; background: #fff; }
+.wb-k:hover { background: #ffe9a3; }
+.wb-k.ja { background: #8fdc86; font-weight: 600; }
+.wb-k:disabled { opacity: .45; cursor: default; }
+.wb-k i:not(.wn-prijs i) { width: 20px; height: 20px; }
+html.bouwt .wn-ro, html.bouwt .wn-rb, html.bouwt .wn-doe, html.bouwt .wn-bord, html.bouwt .wn-gevoelens { display: none; }
+html.bouwt .wn-meld { left: calc(50% - var(--wbx, 0px) / 2); }
+.wn-bouw.onder { left: 0; top: auto; width: auto; height: 46vh; padding: 12px 14px calc(8px + var(--sab)); border-left: 0; border-top: 4px solid var(--inkt); }
+.onder .wb-lijst { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
+.onder .wb-chips { flex: none; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.onder .wb-chips button { flex: none; }
 /* ---------- telefoon (altijd liggend) ---------- */
 html.tel .wn-minik { width: 104px; height: 104px; border-width: 3px; }
 html.tel .wn-klok { font-size: 13px; bottom: -11px; padding: 0 9px 1px; }
@@ -245,6 +386,46 @@ html.tel .wn-paneel.kaart { width: min(96vw, calc((100vh - 96px) * 2 + 40px)); }
 html.tel .wn-naam { font-size: 9.500px; padding: 1px 5px; }
 html.tel .wn-hint { display: none; }
 html.tel .wn-meld { top: calc(66px + var(--sat)); font-size: 14px; padding: 7px 14px; }
+html.tel .wn-sub { margin: -7px 0 8px; font-size: 14px; }
+html.tel .wn-huizen { grid-template-columns: repeat(auto-fill, minmax(164px, 1fr)); gap: 10px; margin-top: 9px; }
+html.tel .wn-hfoto { height: 82px; margin-bottom: 4px; }
+html.tel .wn-hkaart { padding-bottom: 7px; border-width: 2.5px; }
+html.tel .wn-hkaart > b:first-of-type, html.tel .wn-hkaart .wn-prijs { font-size: 14.500px; }
+html.tel .wn-hkaart small { font-size: 12.500px; }
+html.tel .wn-paneel.huis { display: grid; grid-template-columns: 220px 1fr; column-gap: 18px; width: min(590px, 94vw); }
+html.tel .wn-paneel.huis > * { grid-column: 2; }
+html.tel .wn-paneel.huis > h2, html.tel .wn-paneel.huis > .wn-sub { grid-column: 1 / -1; }
+html.tel .wn-paneel.huis > .wn-hfoto { grid-column: 1; grid-row: 3 / span 3; height: 148px; }
+html.tel .wn-weet { margin: 0; padding-left: 18px; font-size: 14.500px; line-height: 1.4; }
+html.tel .wn-zin { margin-top: 6px; font-size: 14px; }
+html.tel .huis .wn-knoppen { margin-top: 6px; }
+html.tel .wn-link { grid-column: 1 / -1; margin: 4px auto -10px; font-size: 14px; }
+html.tel .wn-bellen { grid-template-columns: 1fr 1fr; }
+html.tel .wn-paneel.bellen { width: min(560px, 94vw); }
+html.tel .wn-bellen > button { min-height: 50px; padding: 5px 11px; font-size: 14.500px; }
+html.tel .wn-paneel.beheer { width: min(560px, 94vw); font-size: 14.500px; }
+html.tel .wn-paneel.kist { width: min(560px, 94vw); }
+html.tel .wn-stapel { top: calc(10px + var(--sat)); }
+html.tel .wn-brief { padding: 7px 12px 9px 8px; font-size: 14px; }
+html.tel .wn-bouw { width: 276px; padding: calc(8px + var(--sat)) calc(8px + var(--sar)) calc(6px + var(--sab)) 10px; border-left-width: 3px; font-size: 14px; }
+html.tel .wb-kop { margin-bottom: 6px; }
+html.tel .wb-kop h2 { font-size: 18px; }
+html.tel .wb-klaar { min-height: 36px; padding: 2px 16px 4px; }
+html.tel .wb-vak { margin-top: 7px; }
+html.tel .wb-tabs { margin: 0; padding: 0; }
+html.tel .wb-tabs button { padding-inline: 6px; font-size: 12.500px; }
+html.tel .wb-chips { flex: none; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+html.tel .wb-chips button { flex: none; font-size: 13px; }
+html.tel .wb-lijst { margin-top: 7px; gap: 6px; }
+html.tel .wb-ding canvas { width: 78px; height: 57px; }
+html.tel .wb-ding small { font-size: 12px; }
+html.tel .wb-gereed button { flex-basis: 54px; padding: 5px 2px; font-size: 12.500px; }
+html.tel .wb-balk { bottom: calc(8px + var(--sab)); gap: 5px; padding: 5px 7px 6px 12px; border-width: 2.5px; font-size: 13.500px; }
+html.tel .wb-balk .wn-prijs { font-size: 13px; }
+html.tel .wb-balk .wb-n { margin-right: 2px; overflow: hidden; text-overflow: ellipsis; }
+html.tel .wb-k { min-height: 38px; padding: 3px 10px 4px; }
+html.tel .wn-thuis { width: 23px; height: 23px; padding: 3px; }
+@media (max-width: 720px) { html:not(.tel) .wn-bouw { left: 0; top: auto; width: auto; height: 46vh; padding: 12px 14px calc(8px + var(--sab)); border-left: 0; border-top: 4px solid var(--inkt); } html:not(.tel) .wb-balk { flex-wrap: wrap; justify-content: center; } html:not(.tel) .wn-das { flex-direction: column; } html:not(.tel) .wn-stapel { top: calc(184px + var(--sat)); } }
 @media (max-width: 720px) { html:not(.tel) .wn-kaartje { width: 158px; } html:not(.tel) .wn-minik { width: 118px; height: 118px; } html:not(.tel) .wn-naam { font-size: 9px; padding: 1px 4px; } html:not(.tel) .wn-meld { top: calc(176px + var(--sat)); max-width: 86vw; } }
 @media (max-width: 720px) { html:not(.tel) .wn-kies { flex-direction: column; align-items: center; } html:not(.tel) .wn-rechts { width: min(428px, 78vw); } html:not(.tel) .wn-hoes { flex-direction: column; } html:not(.tel) .wn-hoe { width: min(350px, 76vw); } html:not(.tel) .wn-lijf .wn-balk { width: 36px; } html:not(.tel) .wn-lijf { gap: 7px; padding: 0 9px 1px 8px; } }
 @media (prefers-reduced-motion: reduce) { .laag .wn-pic, .wn-gevoelens, .wn-logo b, .wn-jij, .wn-paneel[open], .wn-doe { animation: none; } .wn-bord, .wn-kaartje { transition: none; } }

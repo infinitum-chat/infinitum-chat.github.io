@@ -1,6 +1,6 @@
 /* Wobbly Neighbours: de grond. Wordt in blokken van 512 bij 512 klaargezet; alleen wat in beeld is, bestaat. Ook de schaduwen zitten hierin. */
 import { BX, BY, BZ, px, py, naarWereld, maak, toeval, donker, licht, rr } from './wobblydoek.js?v=1.0.0';
-import { maatVan, ondergrond } from './wobblywereld.js?v=1.0.2';
+import { maatVan, ondergrond } from './wobblywereld.js?v=1.0.3';
 export const BLOK = 512; const VP = 96, KL = { gras: '#8ecb62', stoep: '#d9cfc0', asfalt: '#7b8092', klinker: '#bd7a5e', plein: '#cfa98a', fietspad: '#c8604a', tegel: '#cbc3ba', tuin: '#83c25c', grind: '#e6d3a8', veld: '#7cc155', hout: '#b98352', zandp: '#ecd9a4', rubber: '#5aa9a0', aarde: '#8a6244', tegelvloer: '#f3ead9' };
 /* patroontjes van 4 bij 4 vakjes, één keer getekend */
 const pat = new Map(); function patroon(m) {
