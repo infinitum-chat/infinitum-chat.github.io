@@ -1,6 +1,6 @@
 /* Wobbly Neighbours: de grond. Wordt in blokken van 512 bij 512 klaargezet; alleen wat in beeld is, bestaat. Ook de schaduwen zitten hierin. */
 import { BX, BY, BZ, px, py, naarWereld, maak, toeval, donker, licht, rr } from './wobblydoek.js?v=1.0.0';
-import { maatVan, ondergrond } from './wobblywereld.js?v=1.0.0';
+import { maatVan, ondergrond } from './wobblywereld.js?v=1.0.1';
 export const BLOK = 512; const VP = 96, KL = { gras: '#8ecb62', stoep: '#d9cfc0', asfalt: '#7b8092', klinker: '#bd7a5e', plein: '#cfa98a', fietspad: '#c8604a', tegel: '#cbc3ba', tuin: '#83c25c', grind: '#e6d3a8', veld: '#7cc155', hout: '#b98352', zandp: '#ecd9a4', rubber: '#5aa9a0', aarde: '#8a6244', tegelvloer: '#f3ead9' };
 /* patroontjes van 4 bij 4 vakjes, één keer getekend */
 const pat = new Map(); function patroon(m) {
@@ -17,7 +17,7 @@ const pat = new Map(); function patroon(m) {
 /* waar blokjes schaduw vallen: naar rechts op het scherm */
 const SX = .42, SY = -.3, RONDE = { boom: 1.45, plataan: 1.2, berk: 1, spar: 1, knot: 1, struik: .62, terras: 1, fontein: 1.7, tramp: 1.3, lamp: .18, bloemen: .35, riet: .3 };
 function schaduw(c, d) {
-  const m = maatVan(d); if (m.z || /^(boot|woonboot|kabouter)$/.test(d.t)) return; if (d.t === 'spoor') return;
+  const m = maatVan(d); if (m.z || d.slot || /^(boot|woonboot|kabouter)$/.test(d.t)) return; if (d.t === 'spoor') return;
   c.beginPath(); if (m.r) { const r = (RONDE[d.t] || m.r) * (d.g || 1), h = m.h * (d.t === 'boom' || d.t === 'plataan' || d.t === 'berk' ? .62 : .35); if (h > 1) { c.ellipse(d.x + h * SX, d.y + h * SY, r, r, 0, 0, 7); c.fill(); c.beginPath(); const s = m.r * .7; c.moveTo(d.x - s, d.y + s); c.lineTo(d.x + h * SX, d.y + h * SY + s); c.lineTo(d.x + h * SX, d.y + h * SY - s); c.lineTo(d.x - s, d.y - s); } else c.ellipse(d.x + .1, d.y - .06, r * 1.15, r * 1.15, 0, 0, 7); }
   else { const h = Math.min({ rij: 6.5, flat: 8, stadhuis: 7, gracht: 6, molen: 6, kraam: 2.4 }[d.t] || m.h, 8), a = h * SX, b = h * SY; c.moveTo(m.x0, m.y1); c.lineTo(m.x0, m.y0); c.lineTo(m.x0 + a, m.y0 + b); c.lineTo(m.x1 + a, m.y0 + b); c.lineTo(m.x1 + a, m.y1 + b); c.lineTo(m.x1, m.y1); } c.closePath(); c.fill();
 }

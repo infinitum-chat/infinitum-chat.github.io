@@ -1,13 +1,13 @@
 /* Quiz: het spel zelf, voor de host en voor de spelers. speel({ game, hk, pid, k, el, klaar, nogEens, bewaar, overnemen, proef }). proef: een voorbeeld voor de maker, in je eentje (server pb410)
    De server bepaalt alles (lib/quiz377.js); wij tekenen de stand en sturen antwoorden. Een nieuw scherm komt er alleen als er echt iets anders is. */
-import { _t } from './i18n.js?v=1.0.130';
-import { h, IC, toast, menu, venster, vraag as zeker, sorteer, stil, ls, nr, klok, kalm, telOp, confetti } from './quizui.js?v=1.0.49';
-import { api, nu, volg, fotoEl, fotoVan, brug, IK } from './quiznet.js?v=1.0.50';
-import { klank, wachtMuziek, muziekUit } from './quizklank.js?v=1.0.48';
-import { volumeV } from './quizvolume.js?v=1.0.41';
-import { pop, popV, vrij, vrijV, zetStijl } from './quizpop.js?v=1.0.50';
-import { speler } from './quizgeluid.js?v=1.0.49';
-import { snelMaak } from './quizsnel.js?v=1.0.49';
+import { _t } from './i18n.js?v=1.0.131';
+import { h, IC, toast, menu, venster, vraag as zeker, sorteer, stil, ls, nr, klok, kalm, telOp, confetti } from './quizui.js?v=1.0.50';
+import { api, nu, volg, fotoEl, fotoVan, brug, IK } from './quiznet.js?v=1.0.51';
+import { klank, wachtMuziek, muziekUit } from './quizklank.js?v=1.0.49';
+import { volumeV } from './quizvolume.js?v=1.0.42';
+import { pop, popV, vrij, vrijV, zetStijl } from './quizpop.js?v=1.0.51';
+import { speler } from './quizgeluid.js?v=1.0.50';
+import { snelMaak } from './quizsnel.js?v=1.0.50';
 const DEV = 'q' + Math.random().toString(36).slice(2, 10), L = 'ABCDEF', EMO = ['👏', '😂', '😮', '😍', '😭', '🔥'], SPAN = 1300, vanT = (a, e) => getalT(a[0]) + ' – ' + getalT(a[1]) + (e ? ' ' + e : ''), getalT = (n) => Number(n).toLocaleString('nl-NL', { maximumFractionDigits: 6, useGrouping: Math.abs(n) >= 10000 });
 export const adres = (code, game) => `${location.origin}${location.pathname.replace(/\/?(index\.html)?$/, '/')}?code=${code}${game ? '&g=' + game.slice(0, 6) : ''}`;
 /* volledig scherm voor de host, bijvoorbeeld op een tv. In Infinitum vult de quiz dan ook de hele app, net als Tag. echt: na een klik, dan mag de browser zelf ook */

@@ -1,7 +1,7 @@
-import { _t, _x } from './i18n.js?v=1.0.130';
-import { EIGEN, createPagina, eigenIc, zetInst, inst } from './spellen.js?v=1.0.43';
+import { _t, _x } from './i18n.js?v=1.0.131';
+import { EIGEN, createPagina, eigenIc, zetInst, inst } from './spellen.js?v=1.0.44';
 import { plaat } from './maydaykaart.js?v=1.0.1';
-/* Het tabblad Games (pb377): Quiz, Tag (pb394), Mayday Madness (pb412) en Wobbly Neighbours (nog zonder server). Elk spel is een eigen pagina (games/quiz/, games/tag/, games/mayday/ en games/wobbly/); in de app staat die in een vak, zodat bellen
+/* Het tabblad Games (pb377): Quiz, Tag (pb394), Mayday Madness (pb412) en Wobbly Neighbours (pb422, met een eigen gameserver). Elk spel is een eigen pagina (games/quiz/, games/tag/, games/mayday/ en games/wobbly/); in de app staat die in een vak, zodat bellen
    en meldingen gewoon doorlopen. Dat vak praat met de server via __infQuiz hieronder, want de app is al ingelogd.
    Wie het tabblad ziet, staat in Admin -> Games. Kent de server /api/quiz nog niet, dan is er niets van te zien. */
 export const SPEL_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.500" y="7" width="19" height="11.500" rx="5"/><path d="M8 10.500v4M6 12.500h4"/><circle cx="15" cy="13.800" r=".6" fill="currentColor"/><circle cx="17.600" cy="11.300" r=".6" fill="currentColor"/></svg>';
@@ -13,7 +13,7 @@ export const quizRest = (t) => t.replace(LINK.test(t) ? LINK : TAG, '').trim();
 export function createSpel(X) {
   const { h, $, S, I, toast, avatar } = X, LS = () => 'infinitum-games:' + (S.me?.uid || ''); let st = { aan: false, wacht: 0 }, plek = '', spel = 'quiz', open = false, frame = null, beurt = 0; const cache = new Map();
   const api = (action, o = {}) => X.pbCall('/api/quiz', { action, ...o });
-  globalThis.__infQuiz = { api: (b) => X.pbCall('/api/quiz', b), tag: (b) => X.pbCall('/api/tag', b), mayday: (b) => X.pbCall('/api/mayday', b), vol: (aan) => document.body.classList.toggle('gm-heel', !!aan), uid: () => S.me?.uid || '', naam: () => S.profile?.username || '', deel: (o) => X.stuurDoor({ text: o.text }), push: (l) => X.push(l), speelt, terug: () => { heel(); speelt(null); laatst = 0; open = false; plek = ''; if (S.tab === 'games') teken(); } };
+  globalThis.__infQuiz = { api: (b) => X.pbCall('/api/quiz', b), tag: (b) => X.pbCall('/api/tag', b), mayday: (b) => X.pbCall('/api/mayday', b), wobbly: (b) => X.pbCall('/api/wobbly', b), vol: (aan) => document.body.classList.toggle('gm-heel', !!aan), uid: () => S.me?.uid || '', naam: () => S.profile?.username || '', deel: (o) => X.stuurDoor({ text: o.text }), push: (l) => X.push(l), speelt, terug: () => { heel(); speelt(null); laatst = 0; open = false; plek = ''; if (S.tab === 'games') teken(); } };
   const heel = () => document.body.classList.remove('gm-heel');   // Tag vult tijdens een potje het hele scherm
   function begin() { st = { aan: false, wacht: 0 }; plek = ''; open = false; cache.clear(); try { st.aan = localStorage.getItem(LS()) === '1'; } catch { /* privévenster */ } }
   async function haal() { if (!X.pb || !S.me) return; const uid = S.me.uid; try { const r = await api('hallo'); if (S.me?.uid !== uid) return; const was = st.aan; st.aan = !!r.tab; st.wacht = +r.wacht || 0; st.licht = r.licht || null; zetInst(r.inst); PAG.spellen(r.spellen); PAG.nieuw(st.licht, null); try { localStorage.setItem(LS(), st.aan ? '1' : ''); } catch { /* privévenster */ } X.renderAdmin(); if (was !== st.aan) { X.renderTabs(); if (!st.aan && S.tab === 'games' && !open) X.setTab('dms'); } } catch (e) { if (e?.status === 404) { if (st.aan) { st.aan = false; X.renderTabs(); } } else { clearTimeout(beurt); beurt = setTimeout(haal, 45000); } } }

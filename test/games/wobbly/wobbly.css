@@ -56,7 +56,7 @@ kbd { display: inline-block; min-width: 26px; padding: 1px 7px 2px; border: 2px 
 .wn-intro { max-width: 520px; margin: 18px 0 0; padding: 12px 22px; border: 3px solid var(--inkt); border-radius: 18px; background: var(--papier); font-size: 18px; text-wrap: balance; }
 .wn-of { margin: 18px 0 0; padding: 2px 14px; border-radius: 99px; background: var(--inkt); color: var(--papier); font-size: 15px; }
 .wn-plekken { display: flex; flex-wrap: wrap; justify-content: center; gap: 18px; margin: 22px 0 0; }
-.wn-kaartje { display: block; width: 210px; padding: 10px 10px 14px; border: 0; border-radius: 4px; background: #fff; color: #3a2a4f; text-align: center; transform: rotate(var(--d)); box-shadow: 0 2px 0 rgba(0, 0, 0, .12), 0 10px 22px rgba(50, 25, 60, .35); transition: transform .25s cubic-bezier(.3, 1.8, .5, 1); }
+.wn-kaartje { display: block; align-self: flex-start; width: 210px; padding: 10px 10px 14px; border: 0; border-radius: 4px; background: #fff; color: #3a2a4f; text-align: center; transform: rotate(var(--d)); box-shadow: 0 2px 0 rgba(0, 0, 0, .12), 0 10px 22px rgba(50, 25, 60, .35); transition: transform .25s cubic-bezier(.3, 1.8, .5, 1); }
 .wn-kaartje:hover, .wn-kaartje:focus-visible { transform: rotate(0deg) translateY(-8px) scale(1.03); }
 .wn-foto { display: block; height: 112px; margin: 0 0 8px; background: #a9d98a; overflow: hidden; }
 .wn-foto canvas { display: block; width: 100%; height: 100%; object-fit: cover; animation: wn-in .4s; }
@@ -66,6 +66,35 @@ kbd { display: inline-block; min-width: 26px; padding: 1px 7px 2px; border: 2px 
 .wn-groot:active { transform: translateY(5px); box-shadow: none; }
 .wn-blad > .wn-groot { margin-top: 18px; }
 .wn-terug { margin-top: 20px; padding: 7px 16px; border: 0; border-radius: 99px; background: rgba(75, 53, 84, .82); color: #fff; font-size: 15px; }
+/* je poppetje kiezen */
+.maak .wn-logo { font-size: clamp(40px, 7.5vmin, 80px); }
+.maak .wn-logo span { display: inline-grid; margin: 0 .1em; }
+.maak .wn-intro { margin-top: 12px; padding: 8px 22px; max-width: 760px; }
+.maak .wn-of { margin-top: 14px; }
+.maak .wn-plekken { margin-top: 14px; }
+.maak .wn-terug { margin-top: 14px; }
+.wn-kies { display: flex; align-items: center; gap: 6px 26px; margin-top: 12px; padding: 8px 24px 10px 14px; border: 3px solid var(--inkt); border-radius: 24px; background: var(--papier); }
+.wn-spiegel canvas { display: block; width: 150px; height: 170px; }
+.wn-rijen { display: grid; gap: 4px; }
+.wn-rijen > div { display: grid; grid-template-columns: 92px 40px 92px 40px; align-items: center; gap: 6px; text-align: left; font-weight: 600; }
+.wn-pijl { width: 40px; height: 40px; padding: 8px; border: 0; border-radius: 50%; background: rgba(75, 53, 84, .1); }
+.wn-pijl:hover { background: #ffd34d; }
+.wn-pijl svg { display: block; width: 24px; height: 24px; }
+.wn-wat { justify-self: center; text-align: center; font-weight: 500; }
+.wn-wat.kleur { width: 56px; height: 28px; border: 2.5px solid var(--inkt); border-radius: 99px; }
+.wn-zomaar { justify-self: start; margin-top: 2px; padding: 4px 0; border: 0; background: none; text-decoration: underline; text-underline-offset: 3px; }
+.wn-acc { display: inline-block; margin-top: 16px; padding: 7px 18px 8px; border: 2.5px solid var(--inkt); border-radius: 99px; background: var(--papier); color: inherit; text-decoration: none; font-weight: 600; }
+.wn-acc:hover { background: #ffd34d; }
+.wn-meld .wn-acc { display: table; margin: 8px auto 2px; pointer-events: auto; }
+/* ---------- geen verbinding ---------- */
+.wn-pil { position: absolute; left: 50%; bottom: calc(92px + var(--sab)); padding: 7px 18px 8px; border-radius: 99px; background: var(--inkt); color: #fff; transform: translateX(-50%); white-space: nowrap; }
+.wn-dicht { position: fixed; inset: 0; z-index: 20; display: grid; overflow: auto; background: rgba(60, 38, 72, .62); animation: wn-in .3s; }
+.wn-dicht > div { margin: auto; width: min(440px, calc(100vw - 32px)); padding: 26px 28px 24px; display: grid; justify-items: center; border: 4px solid var(--inkt); border-radius: 26px; background: var(--papier); box-shadow: 0 9px 0 var(--inkt); text-align: center; }
+.wn-dicht h2 { margin: 0; font-size: 27px; line-height: 1.1; }
+.wn-dicht p { margin: 12px 0 0; text-wrap: balance; }
+.wn-dicht .wn-groot { margin-top: 20px; }
+.wn-aan { margin: -8px 0 18px; }
+a.wn-rij { color: inherit; text-decoration: none; }
 /* ---------- menu en kaart ---------- */
 .wn-paneel { outline: 0; position: fixed; inset: 0; margin: auto; padding: 26px 28px 28px; border: 4px solid var(--inkt); border-radius: 26px; background: var(--papier); color: var(--inkt); box-shadow: 0 9px 0 var(--inkt); max-width: calc(100vw - 28px); max-height: calc(100vh - 28px); overflow: auto; }
 .wn-paneel[open] { animation: wn-pan .35s cubic-bezier(.3, 1.5, .5, 1); }
@@ -104,6 +133,27 @@ html.tel .wn-kaartje { width: min(152px, 21vw); padding: 7px 7px 9px; }
 html.tel .wn-foto { height: 74px; margin-bottom: 6px; }
 html.tel .wn-kaartje b { font-size: 19px; }
 html.tel .wn-kaartje small { font-size: 12px; margin-top: 4px; }
+html.tel .wn-kies { margin-top: 8px; padding: 6px 16px 6px 8px; gap: 4px 16px; border-width: 2.5px; font-size: 14px; }
+html.tel .wn-spiegel canvas { width: 88px; height: 100px; }
+html.tel .wn-rijen { grid-template-columns: auto auto; gap: 2px 22px; }
+html.tel .wn-rijen > div { grid-template-columns: 74px 40px 70px 40px; gap: 2px; }
+html.tel .wn-wat.kleur { width: 46px; height: 24px; }
+html.tel .wn-zomaar { grid-column: 1 / -1; margin: 0; min-height: 34px; }
+html.tel .maak .wn-logo { font-size: 30px; }
+html.tel .maak .wn-intro { margin-top: 5px; padding: 3px 16px 4px; max-width: none; font-size: 13.500px; }
+html.tel .maak .wn-kies { margin-top: 5px; padding-block: 3px; }
+html.tel .maak .wn-zomaar { min-height: 24px; padding: 0; }
+html.tel .wn-blad.maak { padding-block: calc(6px + var(--sat)) calc(6px + var(--sab)); }
+html.tel .maak .wn-kaartje { padding: 5px 5px 6px; }
+html.tel .maak .wn-kaartje b { font-size: 17px; white-space: nowrap; letter-spacing: -.02em; }
+html.tel .maak .wn-of { margin-top: 5px; }
+html.tel .maak .wn-plekken { margin-top: 7px; }
+html.tel .maak .wn-foto { height: 50px; margin-bottom: 4px; }
+html.tel .maak .wn-kaartje small { display: none; }
+html.tel .maak .wn-terug { margin-top: 6px; padding: 2px 14px; }
+html.tel .wn-acc { margin-top: 10px; font-size: 14px; }
+html.tel .wn-dicht > div { padding: 16px 20px; }
+html.tel .wn-dicht h2 { font-size: 21px; }
 html.tel .wn-terug { margin-top: 10px; font-size: 13px; }
 html.tel .wn-bord { font-size: 15px; padding: 5px 13px 6px; }
 html.tel .wn-paneel { padding: 16px 20px 18px; }
