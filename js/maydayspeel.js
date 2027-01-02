@@ -1,19 +1,19 @@
 /* Mayday Madness: het speelscherm. Alleen of samen: de host rekent de vlucht uit (js/maydayvlucht.js) en stuurt hem naar de anderen; gaat de host weg, dan rekent de volgende door met wat hij het laatst kreeg.
    Berichten: f = alles (af en toe, en meteen als er iets gebeurt), s = alleen de getallen (vaak; c = waar iedereen loopt), i = besturing van wie vliegt, p = waar ik loop (e = welk dek), c = een opdracht, hoi = stuur mij alles.
    Wie vliegt ziet het vliegtuig van buiten, de rest loopt door de cabine (js/maydaycabine.js). Alleen: a.rol 'pil' of 'stew', de computer doet het andere (js/maydaymaat.js). */
-import { _t } from './i18n.js?v=1.0.129';
-import { h, venster, toast, vraag, ls } from './quizui.js?v=1.0.48';
+import { _t } from './i18n.js?v=1.0.130';
+import { h, venster, toast, vraag, ls } from './quizui.js?v=1.0.49';
 import { G, DT, Wereld, nieuw, stap, doe, ploeg, heeft, hoogte, schaal, vsNu, repPrijs, probleem, lusBij, KLUS, DEELVAN, WENS, EINDELOOS, PAX } from './maydayvlucht.js?v=1.0.5';
 import { vlieg, PRIJS, DEEL, VOOR, sterren } from './maydayregels.js?v=1.0.4';
-import { Beeld, radar, icS, PLOEG } from './maydayteken.js?v=1.0.10';
+import { Beeld, radar, icS, PLOEG } from './maydayteken.js?v=1.0.11';
 import { prent, hoofd, crew } from './maydayprent.js?v=1.0.5';
-import { klus, UITLEG } from './maydayklus.js?v=1.0.17';
-import { Landkaart, teken as kaartje } from './maydayplattegrond.js?v=1.0.4';
-import { meld, PN, DN, WN, VE, VN } from './maydaytekst.js?v=1.0.16';
-import { Cabine } from './maydaycabine.js?v=1.0.7';
+import { klus, UITLEG } from './maydayklus.js?v=1.0.18';
+import { Landkaart, teken as kaartje } from './maydayplattegrond.js?v=1.0.5';
+import { meld, PN, DN, WN, VE, VN } from './maydaytekst.js?v=1.0.17';
+import { Cabine } from './maydaycabine.js?v=1.0.8';
 import { Maat, MAAT, bezet, plan, buiten, rustig } from './maydaymaat.js?v=1.0.5';
-import { klank, stuk, bots, roepOm, Motor } from './maydayklank.js?v=1.0.16';
-import { muziek } from './maydaymuziek.js?v=1.0.13';
+import { klank, stuk, bots, roepOm, Motor } from './maydayklank.js?v=1.0.17';
+import { muziek } from './maydaymuziek.js?v=1.0.14';
 const NUM = ['t', 'x', 'y', 'vx', 'vy', 'th', 'z', 'vz', 'brand', 'romp', 'thr', 'gr', 'g', 'on'], VAST = ['fl', 'gw', 'grond', 'ijs', 'pw', 'cel', 'rem', 'over', 'eid', 'wx', 'wat'], KIJK = ['door', 'buiten', 'boven'];
 const raakt = () => { if (matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && !matchMedia('(hover: hover) and (pointer: fine)').matches)) document.body.classList.add('raakt'); return document.body.classList.contains('raakt'); };
 /* de opdrachten: icoon, en wat je telt */
@@ -124,7 +124,7 @@ export class Vlucht {
     if (!open) { if (!this.lk) return; this.lk.el.remove(); this.lk = null; if (this.lkP) { this.lkP = this.pauze = false; muziek.zacht(false); this.v = performance.now(); } this.t.clear(); return; }
     if (this.lk || !this.S || !['vlucht', 'uit'].includes(this.S.fase) || document.querySelector('dialog[open]')) return; klank('klik'); this.lk = new Landkaart(() => this.landkaart(false), TK); this.el.append(this.lk.el); this.lk.zet(this.S, this.W); if (!this.a.lijn) { this.lkP = this.pauze = true; muziek.zacht(true); this.t.clear(); } this.lk.el.focus({ preventScroll: true });
   }
-  async menu() { if (document.querySelector('dialog[open]')) return; this.landkaart(false); const solo = !this.a.lijn; if (solo) { this.pauze = true; muziek.zacht(true); } const { geluidRij } = await import('./tagspeel.js?v=1.0.35'), v = venster(solo ? _t('Pauze') : _t('Menu'), [geluidRij(() => klank('goed')), this.uitleg()].filter(Boolean), [[_t('Vlucht stoppen'), async () => { v.dicht(); if (await vraag(_t('Vlucht stoppen?'), EINDELOOS(this.S.o) && this.S.land.length ? _t('Je krijgt de munten van de landingen die je al haalde.') : _t('Je krijgt dan geen munten voor deze vlucht.'), _t('Stoppen'))) this.a.weg(this.S); }, 'stil'], [_t('Verder vliegen'), null, 'hoofd']], { dicht: () => { this.pauze = false; muziek.zacht(false); this.v = performance.now(); this.t.clear(); } }); }
+  async menu() { if (document.querySelector('dialog[open]')) return; this.landkaart(false); const solo = !this.a.lijn; if (solo) { this.pauze = true; muziek.zacht(true); } const { geluidRij } = await import('./tagspeel.js?v=1.0.36'), v = venster(solo ? _t('Pauze') : _t('Menu'), [geluidRij(() => klank('goed')), this.uitleg()].filter(Boolean), [[_t('Vlucht stoppen'), async () => { v.dicht(); if (await vraag(_t('Vlucht stoppen?'), EINDELOOS(this.S.o) && this.S.land.length ? _t('Je krijgt de munten van de landingen die je al haalde.') : _t('Je krijgt dan geen munten voor deze vlucht.'), _t('Stoppen'))) this.a.weg(this.S); }, 'stil'], [_t('Verder vliegen'), null, 'hoofd']], { dicht: () => { this.pauze = false; muziek.zacht(false); this.v = performance.now(); this.t.clear(); } }); }
   uitleg() { const o = this.S.o, l = this.cab ? [['← →', _t('Lopen')], [_t('Spatie'), _t('Helpen, pakken of repareren')], ['1 – 9', _t('Naar een probleem lopen')], PAX(o) ? ['C', _t('Naar wie het langst wacht')] : null, ['T', _t('Zwaaien of lachen')], ['M', _t('Kaart')]].filter(Boolean) : [['↑ ↓', _t('Omhoog en omlaag')], ['← →', _t('Minder en meer gas')], o.mo === 'echt' ? ['Q E', _t('Roer naar links en rechts')] : null, this.E.wiel.hidden ? null : ['G', _t('Wielen in en uit')], this.E.klep.hidden ? null : ['F', _t('Kleppen')], [_t('Spatie'), _t('Remmen op de baan')], this.E.taak.hidden ? null : [_t('Spatie'), this.E.taak.getAttribute('aria-label')], ['1 – 9', _t('Een probleem repareren')], PAX(o) ? ['C', _t('Help wie het langst wacht')] : null, ['V', _t('Ander beeld')], ['M', _t('Kaart')]].filter(Boolean); return h('div', { class: 'mv-toets' }, l.map(([k, t]) => h('p', {}, h('kbd', { text: k }), t))); }
   /* de host stopt een eindeloze vlucht: dat geldt voor iedereen, dus eerst vertellen dat hij klaar is. Ieder krijgt dan een eigen uitslag */
   uitbetaal() { if (this.eind) return; this.eind = 1; if (this.host) { this.S.fase = 'klaar'; this.alles(); } this.a.klaar(this.S); }

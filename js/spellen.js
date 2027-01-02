@@ -1,4 +1,4 @@
-import { _t } from './i18n.js?v=1.0.129';
+import { _t } from './i18n.js?v=1.0.130';
 import { beeldOk, plaat, tafereel, titel } from './maydaykaart.js?v=1.0.1';
 /* Games: de lijst met games van Infinitum zelf en de pagina erbij (pb390).
    Een nieuwe game: hier een regel in EIGEN (naam, tekst, klasse met de kleuren in styles.css, tekening) en op de server een regel in lib/spellen390.js.
@@ -14,8 +14,11 @@ const daken = (h) => h('span', { class: 'tg-sc' }, h('img', { src: 'games/tag/ka
 export const EIGEN = {
   quiz: { naam: () => _t('Quiz'), tekst: () => _t('Maak een quiz en speel hem samen. Meedoen kan met een code, ook zonder account.'), kl: 'gm-quiz', art: blokken(['A', 'B', 'C', 'D', '?', '♪']), ic: ['A', 'B', 'C', 'D'] },
   tag: { naam: () => _t('Tag'), tekst: () => _t('Ren, spring en blijf uit de buurt van de tikker. Met 2 tot 8 spelers.'), kl: 'gm-tag', art: [daken], ic: beeld(['pop1']) },
-  mayday: { naam: () => _t('Mayday Madness'), tekst: () => _t('Vlieg, los onderweg elk probleem op en land veilig. Alleen of met hooguit 4 spelers.'), kl: 'gm-mayday', kl2: () => 'mm-' + INST.mayday.beeld, titel: (h) => titel(h, INST.mayday.beeld), art: [(h, groot) => tafereel(h, INST.mayday.beeld, groot ? 'groot' : 'dichtbij')], get ic() { return [{ s: plaat(INST.mayday.beeld, 'ic') }]; } }
+  mayday: { naam: () => _t('Mayday Madness'), tekst: () => _t('Vlieg, los onderweg elk probleem op en land veilig. Alleen of met hooguit 4 spelers.'), kl: 'gm-mayday', kl2: () => 'mm-' + INST.mayday.beeld, titel: (h) => titel(h, INST.mayday.beeld), art: [(h, groot) => tafereel(h, INST.mayday.beeld, groot ? 'groot' : 'dichtbij')], get ic() { return [{ s: plaat(INST.mayday.beeld, 'ic') }]; } },
+  wobbly: { naam: () => 'Wobbly Neighbours', tekst: () => _t('Begin met een kartonnen doos en ontdek een scheve buurt waar alles een beetje wiebelt.'), kl: 'gm-wobbly', titel: (h) => h('span', { class: 'wb-ti' }, 'Wobbly ', h('em', { text: 'Neighbours' })), art: [(h) => h('img', { class: 'wb-art', src: 'games/wobbly/kaart.webp?v=1', alt: '', draggable: false })], ic: [{ s: 'games/wobbly/ic.webp?v=1' }] }
 };
+/* de server kent Wobbly Neighbours nog niet: wie Mayday Madness mag zien, ziet deze ook */
+const metNieuw = (l) => (l.includes('mayday') && !l.includes('wobbly') ? [...l, 'wobbly'] : l);
 const isEigen = (k) => typeof k === 'string' && k.startsWith('inf:');
 export const eigenVan = (k) => (isEigen(k) && Object.prototype.hasOwnProperty.call(EIGEN, k.slice(4)) ? EIGEN[k.slice(4)] : null);
 export { isEigen };
@@ -50,6 +53,6 @@ export function createPagina(X) {
   }
   return {
     maak(l, lp) { licht = l || {}; loopt = lp || []; sig = ''; el = h('div', { class: 'gm-hf' }); zij = h('aside', { class: 'gm-zij', hidden: true }); vul(); const p = h('div', { class: 'pane gm' }, h('div', { class: 'gm-in' }, h('div', { class: 'gm-r' }, el, zij))); queueMicrotask(vrienden); return p; },
-    spellen(l) { mag = Array.isArray(l) ? l : ['quiz']; if (el?.isConnected) vul(); }, nieuw(l, lp) { if (l) licht = l; if (lp) loopt = lp; if (el?.isConnected) vul(); }, vrienden, staat: () => !!el?.isConnected
+    spellen(l) { mag = Array.isArray(l) ? metNieuw(l) : ['quiz']; if (el?.isConnected) vul(); }, nieuw(l, lp) { if (l) licht = l; if (lp) loopt = lp; if (el?.isConnected) vul(); }, vrienden, staat: () => !!el?.isConnected
   };
 }
