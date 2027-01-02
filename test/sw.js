@@ -1,12 +1,12 @@
 /* Infinitum service worker: offline-start, cache en pushmeldingen (werkt ook als de app dicht is) */
-const VERSION = 'infinitum-test-v2.2.495';   // testversie (/test): eigen cachenaam
+const VERSION = 'infinitum-test-v2.2.496';   // testversie (/test): eigen cachenaam
 // alleen wat je nodig hebt om te starten; de rest (editor, beheer, talen, achtergronden, grapjes) komt erbij zodra je het gebruikt
 const SHELL = [
-  'js/eendgeluid.js?v=1.0.1', 'web.html', 'styles.css?v=2.2.374t', 'js/app.js?v=2.2.479t', 'js/melding.js?v=1.0.60', 'js/zeker.js?v=1.0.57', 'js/tekstmaat.js?v=1.0.0', 'js/feed.js?v=1.0.85',
+  'js/eendgeluid.js?v=1.0.1', 'web.html', 'styles.css?v=2.2.375t', 'js/app.js?v=2.2.480t', 'js/melding.js?v=1.0.60', 'js/zeker.js?v=1.0.57', 'js/tekstmaat.js?v=1.0.0', 'js/feed.js?v=1.0.85',
   'js/maydaykaart.js?v=1.0.1', 'js/speltab.js?v=1.0.55', 'js/spellen.js?v=1.0.42', 'js/feedvid.js?v=1.0.75', 'js/feedveeg.js?v=1.0.0', 'js/wachtrij.js?v=1.0.0', 'js/feedplus.js?v=1.0.73', 'js/feedzoek.js?v=1.0.62',
   'js/feedsamen.js?v=1.0.73', 'js/feedpop.js?v=1.0.53', 'js/feedhype.js?v=1.0.44', 'js/feedcijfers.js?v=1.0.37', 'js/feedleeg.js?v=1.0.33', 'js/video.js?v=1.0.66', 'js/jam.js?v=1.0.78', 'js/shoppg.js?v=1.0.92',
   'js/lbpg.js?v=1.0.91', 'js/invpg.js?v=1.0.91', 'js/ailog.js?v=1.0.90', 'js/quests.js?v=1.0.95', 'js/ideeen.js?v=1.0.57', 'js/giveaways.js?v=1.0.94', 'js/firebase.js?v=1.0.19s1', 'js/db.js?v=1.0.33',
-  'js/pb.js?v=2.2.12s1', 'js/i18n.js?v=1.0.129', 'js/langui.js?v=1.0.114', 'js/spraak.js?v=1.0.102', 'js/status.js?v=1.0.28', 'js/flits.js?v=1.0.0', 'js/legal.js?v=1.2.116', 'js/admin-tools.js?v=2.0.90',
+  'js/pb.js?v=2.2.13s1', 'js/i18n.js?v=1.0.129', 'js/langui.js?v=1.0.114', 'js/spraak.js?v=1.0.102', 'js/status.js?v=1.0.28', 'js/flits.js?v=1.0.0', 'js/legal.js?v=1.2.116', 'js/admin-tools.js?v=2.0.90',
   'js/maakscherm.js?v=1.0.84', 'js/verhaal.js?v=1.0.89', 'js/streakr.js?v=2.3.142', 'js/lastfm.js?v=2.4.162', 'js/games.js?v=1.0.127', 'js/musicprofile.js?v=1.3.121', 'js/player.js?v=1.0.128', 'js/call.js?v=2.4.125',
   'js/camera.js?v=2.4.117', 'js/sfx.js?v=2.4.4', 'js/arrow-menu.js?v=2.4.3', 'js/pip.js?v=2.4.117', 'js/herlaad.js?v=1.0.27', 'js/dock.js?v=2.0.124', 'js/fs-idle.js?v=2.4.2', 'js/fs.js?v=2.4.2',
   'js/share-quality.js?v=2.4.114', 'js/voice.js?v=2.4.125', 'js/tickets.js?v=1.2.124', 'js/forum.js?v=1.3.122', 'js/polls.js?v=1.2.134', 'js/sched.js?v=1.2.131', 'js/gif.js?v=1.2.133', 'js/embed.js?v=2.4.120',

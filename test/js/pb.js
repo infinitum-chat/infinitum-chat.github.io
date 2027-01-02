@@ -521,8 +521,17 @@ export function createPB(env) {
     if (typeof next === 'object' && next) { err = next.error; next = next.next; }
     return target.kind === 'doc' ? listenDoc(target, next, err) : listenQuery(target, next, err);
   }
+  /* Mislukt het ophalen van een lijst (even geen internet, server druk), dan proberen we het zelf opnieuw: na 2, 4, 8 ... hoogstens 60 seconden.
+     Zonder dit bleef zo'n lijst stil tot je de app herlaadde: je hoorde dan wel een bericht, maar zag er geen getal bij. Alles in één keer, dan kan het samen. */
+  const OPN = { set: new Set(), t: 0, n: 0 };
+  const evenWeg = (e) => !!e && (e.status === 0 || e.status === 408 || e.status === 429 || e.status >= 500);
+  function opnieuw(fn) {
+    OPN.set.add(fn); if (OPN.t) return;
+    OPN.t = setTimeout(() => { const l = [...OPN.set]; OPN.set.clear(); OPN.t = 0; l.forEach((f) => f()); }, Math.min(60000, 2000 * 2 ** Math.min(5, OPN.n++)));
+    if (OPN.t && OPN.t.unref) OPN.t.unref();
+  }
   function listenDoc(ref, next, err) {
-    let dead = false, last, unsub = () => {}, off = () => {}, offLive = () => {};
+    let mis = false, dead = false, last, unsub = () => {}, off = () => {}, offLive = () => {};
     (async () => {
       let r;
       try { r = await resolveDoc(ref); } catch (e) { if (err) err(e); return; }
@@ -532,7 +541,7 @@ export function createPB(env) {
         const d = record ? fromPB(ad, S, record) : null; const sig = JSON.stringify(d);
         if (sig === last) return; last = sig; next(new DocSnap(ref, d));
       };
-      const load = async () => { try { emit(await pbGet(ad, pbId)); } catch (e) { if (!dead && err) err(e); } };
+      const load = async () => { if (dead) return; try { emit(await pbGet(ad, pbId)); if (mis) { mis = false; OPN.n = 0; } } catch (e) { if (dead) return; const al = mis; if (evenWeg(e)) { mis = true; opnieuw(load); } if (err && !al) err(e); } };
       const handle = (ev) => { if (ev.record && ev.record.id === pbId) emit(ev.action === 'delete' ? null : ev.record); };
       if (dead) return;
       unsub = RT.sub(ad.pb + '/' + pbId, handle); offLive = liveAdd(ad.pb, handle); RT.reconnect.add(load); off = () => RT.reconnect.delete(load);
@@ -563,14 +572,15 @@ export function createPB(env) {
     };
     // v1.2.2: realtime-gebeurtenissen van vóór het eerste laden niet los doorgeven (dan kreeg de app eerst een half lijstje,
     // bijv. alleen het bericht dat net binnenkwam); ze worden na het laden alsnog toegepast.
-    let loaded = false, early = [];
+    let loaded = false, early = [], mis = false;
     const fill = (recs) => {
       docs.clear(); for (const r of recs) docs.set(ad.fid ? ad.fid(r, S) : r.id, fromPB(ad, S, r));
       if (!loaded) { loaded = true; for (const f of early) f(); early = []; }
       publish();
     };
     const load = async () => {
-      try { const x = await loadQuery(sp); if (!dead) fill(x.recs); } catch (e) { if (!dead && err) err(e); }
+      if (dead) return;
+      try { const x = await loadQuery(sp); if (!dead) fill(x.recs); if (mis) { mis = false; OPN.n = 0; } } catch (e) { if (dead) return; const al = mis; if (evenWeg(e) && !ad.poll) { mis = true; opnieuw(load); } if (err && !al) err(e); }
     };
     if (ad.poll) {
       stops.push(pollAdd(load));
