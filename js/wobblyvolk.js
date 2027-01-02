@@ -1,10 +1,9 @@
 /* Wobbly Neighbours: wie er allemaal rondloopt. De server laat de bewoners, eenden en trein bewegen, zodat iedereen hetzelfde ziet; op het beginscherm doet de browser dat zelf. Weet niets van tekenen.
    De zinnen staan hier in het Nederlands; het spel vertaalt ze. */
-import { Bots } from './wobblybots.js?v=1.0.1';
+import { Bots } from './wobblybots.js?v=1.0.2';
 import { hoekNaar } from './wobblyloop.js?v=1.0.0';
+export { UITERLIJK, popOk, popZomaar } from './wobblylijf.js?v=1.0.0';
 const klem = (v, a, b) => Math.max(a, Math.min(b, v));
-/* hoe een speler eruitziet: vier cijfers, [huid, kapsel, haarkleur, oude jas]. De kleuren staan in js/wobblypop.js */
-export const UITERLIJK = [7, 6, 7, 4], popOk = (s) => typeof s === 'string' && s.length === UITERLIJK.length && UITERLIJK.every((n, i) => /\d/.test(s[i]) && +s[i] < n), popZomaar = (r = Math.random) => UITERLIJK.map((n) => Math.floor(r() * n)).join('');
 /* nummers: 1 tot 9 bewoners, 10 tot 29 eenden, vanaf 100 spelers */
 export const BEWONER = [
   { id: 1, s: 'reiger', w: 'buiten', v: 2, praat: ['Goedemorgen! Of middag. Ik bezorg, ik kijk niet op de klok.', 'Ik heb een pakketje voor nummer 12, maar nummer 12 wiebelt steeds weg.', 'Visje over? Nee? Dan ga ik weer.'], doelen: [[56, 97], [62, 115.4], [40, 115.4], [72, 102.6], [87, 90], [62, 65.4], [36, 65.4]] },
@@ -13,14 +12,15 @@ export const BEWONER = [
   { id: 4, s: 'eend', w: 'buiten', v: 1.5, praat: ['Kwak! Ik bedoel: dag buur!', 'De school heet De Knikker, maar niemand mag er knikkeren. Snap jij het?'], doelen: [[112, 90.5], [104.5, 86], [104.5, 66], [132, 53.6], [111.6, 56], [104.5, 110]] },
   { id: 5, s: 'oma', w: 'buiten', v: 1.1, praat: ['Slaap jij in een doos? Ach kind. In mijn tijd hadden we niet eens een doos.', 'Als je tegen mijn huis loopt, rinkelt mijn servies. Graag nog een keer!'], doelen: [[40, 142.5], [76, 142.5], [60, 155.6], [12, 142.5], [55, 166]] },
   { id: 6, s: 'buur', w: 'buiten', v: 1.5, praat: ['Mooi weertje om niks te doen, toch?', 'Ik woon scheef. Of de straat staat scheef. Eén van de twee.'], doelen: [[180, 82.5], [170, 100.5], [190, 100.5], [167, 82.5], [180, 116], [176, 64.9]] },
-  { id: 7, s: 'kok', w: 'snack', v: 0, praat: ['Welkom bij De Wiebel! Alles wiebelt hier, behalve de friet.', 'Bestellen kan nog niet. De frituur moet nog opwarmen.', 'Die flipperkast? Die is al stuk sinds 1998.'], doelen: [[4.3, 1.75]] }
+  { id: 7, s: 'kok', w: 'snack', v: 0, praat: ['Welkom bij De Wiebel! Alles wiebelt hier, behalve de friet.', 'Bestellen kan nog niet. De frituur moet nog opwarmen.', 'Die flipperkast? Die is al stuk sinds 1998.', 'Hier, een bakje restjes. Anders gooi ik het toch weg.', 'Eet smakelijk! Ze zijn een beetje krom, net als de buurt.', 'De restjes zijn op. Over een tijdje heb ik weer wat.'], vrij: 3, doelen: [[4.3, 1.75]] },
+  { id: 8, s: 'konijn', w: 'zieken', v: 0, praat: ['Dag! Ik ben Flap. Waar doet het pijn? Nergens? Mooi zo.', 'Eten en slapen, daar knap je van op. En van pleisters.', 'Op de bedden springen mag niet. Ik heb het getest.', 'Val je vaak flauw, dan kost het een paar Wiebels. Uitrusten is gratis.'], doelen: [[2.3, 2.45]] }
 ];
 /* waar de eenden zwemmen: midden, en hoe ver ze daarvandaan gaan */
 export const EEND = [[97, 40, 2, 9], [98, 50, 2, 6], [96.5, 105, 1.5, 8], [97, 142, 1.5, 9], [136, 88, 5, 4], [138, 91, 5, 3], [132, 90, 3, 3], [97, 182, 2, 7]].map(([x, y, w, h], i) => ({ id: 10 + i, mx: x, my: y, w, h }));
 export const TREIN = { begin: -60, eind: 245, snel: 15 };
 export class Volk {
   constructor(buiten, r = Math.random) {
-    this.r = r; this.w = buiten; this.bots = new Bots(buiten); this.l = BEWONER.map((b) => ({ ...b, x: b.doelen[0][0], y: b.doelen[0][1], k: b.w === 'snack' ? Math.PI / 2 : 1, sn: 0, wacht: r() * 3, pad: null }));
+    this.r = r; this.w = buiten; this.bots = new Bots(buiten); this.l = BEWONER.map((b) => ({ ...b, x: b.doelen[0][0], y: b.doelen[0][1], k: b.w !== 'buiten' ? Math.PI / 2 : 1, sn: 0, wacht: r() * 3, pad: null }));
     this.eenden = EEND.map((e) => ({ ...e, x: e.mx, y: e.my, k: r() * 6, t: r() * 9, sn: .55 })); this.trein = { x: TREIN.begin, om: false, wacht: 9 }; this.boten = buiten.dingen.filter((d) => /boot$/.test(d.t)).map((d) => d.mt);
   }
   /* spelers: [{ x, y }] die buiten lopen: daar stopt een bewoner even voor */
@@ -40,6 +40,6 @@ export class Volk {
   }
   /* geeft true als de trein net vertrekt */
   treinStap(dt) { const T = this.trein; if (T.wacht > 0) { T.wacht -= dt; if (T.wacht > 0) return false; T.om = this.r() < .5; T.x = T.om ? TREIN.eind : TREIN.begin; return true; } T.x += (T.om ? -1 : 1) * TREIN.snel * dt; if (T.x > TREIN.eind + 1 || T.x < TREIN.begin - 2) T.wacht = 35 + this.r() * 40; return false; }
-  /* iemand praat met een bewoner: die draait zich om en zegt de volgende zin. Geeft het nummer van de zin */
-  praat(id, x, y) { const v = this.l.find((q) => q.id === id); if (!v) return -1; v.n = ((v.n ?? -1) + 1) % v.praat.length; v.k = Math.atan2(y - v.y, x - v.x); v.wacht = Math.max(v.wacht || 0, 4.5); return v.n; }
+  /* iemand praat met een bewoner: die draait zich om en zegt de volgende zin (of zin n). Geeft het nummer van de zin */
+  praat(id, x, y, n) { const v = this.l.find((q) => q.id === id); if (!v) return -1; if (n === undefined) v.n = ((v.n ?? -1) + 1) % (v.vrij || v.praat.length); v.k = Math.atan2(y - v.y, x - v.x); v.wacht = Math.max(v.wacht || 0, 4.5); return n ?? v.n; }
 }

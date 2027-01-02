@@ -1,5 +1,5 @@
 /* Wobbly Neighbours: waar mag je staan, en hoe loop je ergens naartoe. Weet niets van het scherm. */
-import { maatVan } from './wobblywereld.js?v=1.0.1';
+import { maatVan } from './wobblywereld.js?v=1.0.2';
 const VAK = 4, CEL = .5;
 export class Bots {
   constructor(w) {

@@ -1,5 +1,5 @@
-import { _t, _x } from './i18n.js?v=1.0.131';
-import { EIGEN, createPagina, eigenIc, zetInst, inst } from './spellen.js?v=1.0.44';
+import { _t, _x } from './i18n.js?v=1.0.132';
+import { EIGEN, createPagina, eigenIc, zetInst, inst } from './spellen.js?v=1.0.45';
 import { plaat } from './maydaykaart.js?v=1.0.1';
 /* Het tabblad Games (pb377): Quiz, Tag (pb394), Mayday Madness (pb412) en Wobbly Neighbours (pb422, met een eigen gameserver). Elk spel is een eigen pagina (games/quiz/, games/tag/, games/mayday/ en games/wobbly/); in de app staat die in een vak, zodat bellen
    en meldingen gewoon doorlopen. Dat vak praat met de server via __infQuiz hieronder, want de app is al ingelogd.
