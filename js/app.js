@@ -1027,6 +1027,7 @@ function syncChatMeta() {
           notify('dm', f ? otherName(f) : _t('Nieuw bericht'), stdText(cur.lastText), () => {
             S.activeDm = id; S.tab = 'dms'; renderTabs(); renderSidebar(); showMain();
           }, 'dm:' + id, { ...(f ? { uid: otherId(f), name: otherName(f) } : {}), t: now });
+          unreadKlopt(id, now);
         }
       }
       S.metaSeen[id] = true;
@@ -8589,11 +8590,21 @@ function flushLR() {
     for (const k of weg) LRC.dirty.add(k); clearTimeout(LRC.timer); LRC.timer = setTimeout(flushLR, Math.min(6e5, 15000 * 2 ** (LRC.mis = (LRC.mis || 0) + 1) / 2));
   });
 }
+/* "Gelezen tot" kan nooit in de toekomst liggen. Stond de klok van een toestel ooit verkeerd, dan gebeurde dat wel: alles leek gelezen en je hoorde wel
+   een melding, maar zag bij niemand een getal. Een dag speling; een klok die ver achterloopt telt niet (dan lijkt alles de toekomst). */
+const lrStuk = (v) => { const nu = Date.now(); return nu > 1798800000000 && !(v <= nu + 864e5); };
+function lrHerstel() {
+  let w = false;
+  for (const k of Object.keys(LR)) if (lrStuk(LR[k])) { LR[k] = k[0] === '_' ? Date.now() - NEW_DEVICE_BACK : Date.now(); w = true; }
+  if (w) saveLR();
+}
 function applyRemoteLR(r) {
   let changed = false;
   for (const [ck, v] of Object.entries(r || {})) {
-    if (typeof v !== 'number') continue;
-    const k = lrLocalKey(ck); LRC.ver[k] = v;
+    if (typeof v !== 'number' || ck[0] === '_') continue;
+    const k = lrLocalKey(ck);
+    if (lrStuk(v)) { LRC.ver[k] = 0; if (!LR[k]) LR[k] = Date.now(); cloudLR(k); continue; }   // in je account staat iets onmogelijks: goedzetten
+    LRC.ver[k] = v;
     if (v <= (LR[k] || 0)) continue;
     LR[k] = v; changed = true;
     const dm = UNREAD.ids[k];
@@ -8664,6 +8675,7 @@ function loadLR() {
   if (UNREAD.on) return;
   UNREAD.on = true;
   try { LR = JSON.parse(localStorage.getItem(lrKey()) || '{}') || {}; } catch { LR = {}; }
+  lrHerstel();
   // v1.2: op een apparaat waar je nog nooit was ingelogd telde alles van vóór het inloggen niet mee: wie je noemde of een bericht stuurde
   // terwijl je weg was, zag je dan nooit. Nu kijken we 7 dagen terug; wat je op een ander apparaat al las, komt via readState (cloud) en blijft gelezen.
   if (!LR._since) { LR._since = Date.now() - NEW_DEVICE_BACK; saveLR(); }
@@ -8696,6 +8708,21 @@ function syncUnread() {
     }, () => {});
   }
   renderUnread();
+}
+/* Vangnet: er kwam net een bericht binnen (t = tijd van de server) en je hoort het geluid, maar het getal telt niet mee? Dan die lijst opnieuw ophalen. */
+function unreadOpnieuw(id) { UNREAD.unsub[id]?.(); delete UNREAD.unsub[id]; delete UNREAD.ids[id]; }
+function unreadKlopt(id, t) {
+  if (!UNREAD.on || !t) return;
+  if (LR._since > t || LR._ssince > t) {   // dit toestel dacht dat alles tot in de toekomst gelezen was
+    for (const k of ['_since', '_ssince']) if (LR[k] > t) LR[k] = t - NEW_DEVICE_BACK;
+    saveLR(); Object.keys(UNREAD.unsub).forEach(unreadOpnieuw); syncUnread();
+    for (const k of Object.keys(SU.msgUnsub)) { SU.msgUnsub[k](); delete SU.msgUnsub[k]; delete SU.ids[k]; }
+    syncSrvMsgs(); return;
+  }
+  setTimeout(() => {
+    if (!UNREAD.unsub[id] || isOpenDm(id) || unreadOf(id) || lastReadOf(id) >= t - 2000 || (S.meta[id]?.lastUid || S.me?.uid) === S.me?.uid) return;
+    unreadOpnieuw(id); syncUnread();
+  }, 1500);
 }
 function stopUnread() {
   for (const u of Object.values(UNREAD.unsub)) u();
