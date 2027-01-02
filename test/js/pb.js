@@ -257,16 +257,16 @@ export function createPB(env) {
     if (j && j.data) for (const k of Object.keys(j.data)) if (j.data[k] && j.data[k].message) msg += ' ' + k + ': ' + j.data[k].message;
     throw new PBError(res.status, msg, CODES[res.status] || 'unknown', j && j.data);
   }
-  async function relogin() {
+  async function relogin(vers = true) {
     if (!loginPromise) loginPromise = (async () => {
-      const idToken = await idTokenFn(true);
-      let r; try { r = await rawFetch('POST', '/api/fb-login', globalThis.__infNieuw ? { idToken, nieuw: true } : { idToken }, true); }   // nieuw: je koos zelf "Account maken"
+      const stuur = async (v) => { const idToken = await idTokenFn(v); return  rawFetch('POST', '/api/fb-login', globalThis.__infNieuw ? { idToken, nieuw: true } : { idToken }, true); };
+      let r; try { try { r = await stuur(vers); } catch (e) { if (vers || e.status !== 401) throw e; r = await stuur(true); } }   // nieuw: je koos zelf "Account maken"
       catch (e) { if (e.data && e.data.weg) { try { globalThis.__infWeg && globalThis.__infWeg(e); } catch (_) {} } throw e; }   // pb328: je account is verwijderd (zie WEG in app.js)
       token = r.token; RT.pushSubs();
     })().finally(() => { loginPromise = null; });
     return loginPromise;
   }
-  async function login(getIdToken) { idTokenFn = getIdToken; token = ''; await relogin(); }
+  async function login(getIdToken) { idTokenFn = getIdToken; token = ''; await relogin(false); }
   // pb149: een aanvraag die het sluiten van de pagina overleeft (keepalive), zonder op het antwoord te wachten. Alleen als je al ingelogd bent.
   function beacon(path, body) {
     if (!token) return false;

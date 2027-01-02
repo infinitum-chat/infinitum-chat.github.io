@@ -21,11 +21,11 @@ export async function api(action, o = {}) {
 /* moderators hebben een melding gekregen: vraag er pushmeldingen bij aan, voor wie de app niet open heeft */
 export async function push(nids) {
   if (!Array.isArray(nids) || !nids.length) return; if (brug) { brug.push?.(nids); return; } if (!user) return;
-  try { const { PUSH_URL } = await import('./firebase.js?v=1.0.19'), t = await user.getIdToken(); for (const nid of nids.slice(0, 20)) fetch(PUSH_URL.replace(/\/$/, '') + '/notify', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + t }, body: JSON.stringify({ type: 'inbox', nid, backend: 'pocketbase' }) }).catch(() => {}); } catch (e) { console.warn('[quiz] pushmelding:', e); }
+  try { const { PUSH_URL } = await import('./firebase.js?v=1.0.19s1'), t = await user.getIdToken(); for (const nid of nids.slice(0, 20)) fetch(PUSH_URL.replace(/\/$/, '') + '/notify', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + t }, body: JSON.stringify({ type: 'inbox', nid, backend: 'pocketbase' }) }).catch(() => {}); } catch (e) { console.warn('[quiz] pushmelding:', e); }
 }
 /* wie ben je? geeft de stand van zaken: { open, gast, tab, mode } */
 export async function begin(ref) {
-  if (!brug) { let was = false; try { was = localStorage.getItem('infinitum-signed-in') === '1'; } catch { /* privévenster */ } if (was) { try { const { auth } = await import('./firebase.js?v=1.0.19'); await auth.authStateReady?.(); user = auth.currentUser; if (user) await aanmeld(false); } catch (e) { console.warn('[quiz] niet ingelogd:', e); user = null; token = ''; } } IK.uid = user?.uid && token ? user.uid : ''; } else IK.uid = brug.uid();
+  if (!brug) { let was = false; try { was = localStorage.getItem('infinitum-signed-in') === '1'; } catch { /* privévenster */ } if (was) { try { const { auth } = await import('./firebase.js?v=1.0.19s1'); await auth.authStateReady?.(); user = auth.currentUser; if (user) await aanmeld(false); } catch (e) { console.warn('[quiz] niet ingelogd:', e); user = null; token = ''; } } IK.uid = user?.uid && token ? user.uid : ''; } else IK.uid = brug.uid();
   const r = await api('hallo', { log: true, ...ref }); IK.naam = r.naam || (IK.uid && brug?.naam?.()) || ''; IK.mod = !!r.mod; IK.open = r.open; IK.v = r.v || 377; IK.login = r.inst?.quiz?.login !== 'uit';   /* Admin -> Games -> Quiz (pb416) */ IK.pop = r.pop || ''; IK.st = r.st || null; return r;
 }
 /* Een tellertje op de server volgen: roept wat() aan bij elke verandering. Lukt dat niet, dan vragen we het gewoon om de paar seconden. */
