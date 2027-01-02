@@ -1,5 +1,5 @@
-import { _t } from './i18n.js?v=1.0.132';
-import { eigenVan, eigenIc, isEigen } from './spellen.js?v=1.0.45';
+import { _t } from './i18n.js?v=1.0.133';
+import { eigenVan, eigenIc, isEigen } from './spellen.js?v=1.0.46';
 /* Games (pb306): wat je speelt, je speeltijd en de Games-badge.
    - Herkennen doet de desktopapp (desktop/games.js, vanaf 1.1.32); die geeft alleen de naam van de game. Dit bestand meldt dat elke minuut aan de server
      (POST /api/games). De server telt de tijd en zet `game` op je aanwezigheid; wie dat ziet regelt de server (Instellingen -> Privacy, standaard je vrienden).

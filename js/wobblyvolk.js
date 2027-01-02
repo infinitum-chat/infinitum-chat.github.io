@@ -1,6 +1,6 @@
 /* Wobbly Neighbours: wie er allemaal rondloopt. De server laat de bewoners, eenden en trein bewegen, zodat iedereen hetzelfde ziet; op het beginscherm doet de browser dat zelf. Weet niets van tekenen.
    De zinnen staan hier in het Nederlands; het spel vertaalt ze. */
-import { Bots } from './wobblybots.js?v=1.0.2';
+import { Bots } from './wobblybots.js?v=1.0.3';
 import { hoekNaar } from './wobblyloop.js?v=1.0.0';
 export { UITERLIJK, popOk, popZomaar } from './wobblylijf.js?v=1.0.0';
 const klem = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -13,7 +13,8 @@ export const BEWONER = [
   { id: 5, s: 'oma', w: 'buiten', v: 1.1, praat: ['Slaap jij in een doos? Ach kind. In mijn tijd hadden we niet eens een doos.', 'Als je tegen mijn huis loopt, rinkelt mijn servies. Graag nog een keer!'], doelen: [[40, 142.5], [76, 142.5], [60, 155.6], [12, 142.5], [55, 166]] },
   { id: 6, s: 'buur', w: 'buiten', v: 1.5, praat: ['Mooi weertje om niks te doen, toch?', 'Ik woon scheef. Of de straat staat scheef. Eén van de twee.'], doelen: [[180, 82.5], [170, 100.5], [190, 100.5], [167, 82.5], [180, 116], [176, 64.9]] },
   { id: 7, s: 'kok', w: 'snack', v: 0, praat: ['Welkom bij De Wiebel! Alles wiebelt hier, behalve de friet.', 'Bestellen kan nog niet. De frituur moet nog opwarmen.', 'Die flipperkast? Die is al stuk sinds 1998.', 'Hier, een bakje restjes. Anders gooi ik het toch weg.', 'Eet smakelijk! Ze zijn een beetje krom, net als de buurt.', 'De restjes zijn op. Over een tijdje heb ik weer wat.'], vrij: 3, doelen: [[4.3, 1.75]] },
-  { id: 8, s: 'konijn', w: 'zieken', v: 0, praat: ['Dag! Ik ben Flap. Waar doet het pijn? Nergens? Mooi zo.', 'Eten en slapen, daar knap je van op. En van pleisters.', 'Op de bedden springen mag niet. Ik heb het getest.', 'Val je vaak flauw, dan kost het een paar Wiebels. Uitrusten is gratis.'], doelen: [[2.3, 2.45]] }
+  { id: 8, s: 'konijn', w: 'zieken', v: 0, praat: ['Dag! Ik ben Flap. Waar doet het pijn? Nergens? Mooi zo.', 'Eten en slapen, daar knap je van op. En van pleisters.', 'Op de bedden springen mag niet. Ik heb het getest.', 'Val je vaak flauw, dan kost het een paar Wiebels. Uitrusten is gratis.'], doelen: [[2.3, 2.45]] },
+  { id: 9, s: 'vos', w: 'makelaar', v: 0, praat: ['Vos & Zoon, goedendag! De zoon is er niet. Die heb ik verzonnen.', 'Scheve muren? Dat noemen wij karakter.', 'Dit huis is heel rustig gelegen. Behalve als de trein komt.', 'Tachtig procent terug als je weggaat. Bijna niemand gaat weg. Hoop ik.'], doelen: [[3.9, 1.35]] }
 ];
 /* waar de eenden zwemmen: midden, en hoe ver ze daarvandaan gaan */
 export const EEND = [[97, 40, 2, 9], [98, 50, 2, 6], [96.5, 105, 1.5, 8], [97, 142, 1.5, 9], [136, 88, 5, 4], [138, 91, 5, 3], [132, 90, 3, 3], [97, 182, 2, 7]].map(([x, y, w, h], i) => ({ id: 10 + i, mx: x, my: y, w, h }));

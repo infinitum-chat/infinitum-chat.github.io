@@ -1,14 +1,14 @@
 /* Mayday Madness: de kaart tijdens het vliegen. Klein in een hoek en groot met M. Je ziet waar je bent, de route, wat je al gevlogen hebt, slecht weer, opdrachten en hoe lang het nog duurt.
    De plaat zelf staat als achtergrond in mayday.css; hier komt alleen wat beweegt. De route: js/maydayreis.js. */
-import { _t } from './i18n.js?v=1.0.132';
-import { h } from './quizui.js?v=1.0.51';
+import { _t } from './i18n.js?v=1.0.133';
+import { h } from './quizui.js?v=1.0.52';
 import { punt, PLEK, REIS } from './maydayreis.js?v=1.0.1';
 import { heeft } from './maydayvlucht.js?v=1.0.5';
 import { INK, RO, CR, GE } from './maydayinkt.js?v=1.0.0';
 import { icS, icoon, prent } from './maydayprent.js?v=1.0.5';
 import { vanBoven } from './maydaytoestel.js?v=1.0.7';
 import { staat, wolk } from './maydaywereld.js?v=1.0.6';
-import { VE } from './maydaytekst.js?v=1.0.19';
+import { VE } from './maydaytekst.js?v=1.0.20';
 const TAU = Math.PI * 2, LETTER = '"Londrina Solid", Overpass, Outfit, sans-serif';
 /* hoe lang nog, in seconden */
 export const nog = (S, W) => { const B = W.haven(W.waar(S.x).i + 1); return Math.max(0, (B.x + B.L * .24 - S.x) / W.P.vc * 1.04); };

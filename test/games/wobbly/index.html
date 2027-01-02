@@ -17,12 +17,12 @@
     /* taal zoals in de app, meteen goed */
     try {
       var tl = localStorage.getItem('infinitum-lang'); if (!tl && !/^nl/i.test(navigator.language || 'nl')) { tl = 'en'; localStorage.setItem('infinitum-lang', 'en'); }
-      if (tl === 'en' || tl === 'eend') { document.documentElement.lang = tl === 'en' ? 'en' : 'x-eend'; document.write('<script src="../../js/lang/en.js?v=1.0.132"><\/script>' + (tl === 'eend' ? '<script src="../../js/lang/eends.js?v=1.0.110"><\/script>' : '')); }
+      if (tl === 'en' || tl === 'eend') { document.documentElement.lang = tl === 'en' ? 'en' : 'x-eend'; document.write('<script src="../../js/lang/en.js?v=1.0.133"><\/script>' + (tl === 'eend' ? '<script src="../../js/lang/eends.js?v=1.0.111"><\/script>' : '')); }
     } catch (e) {}
   </script>
   <link rel="preload" href="../../assets/fonts/fredoka.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="wobbly.css?v=1.0.2">
-  <script type="module" src="../../js/wobblystart.js?v=1.0.2"></script>
+  <link rel="stylesheet" href="wobbly.css?v=1.0.3">
+  <script type="module" src="../../js/wobblystart.js?v=1.0.3"></script>
 </head>
 <body>
   <div id="wobbly"></div>

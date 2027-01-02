@@ -1,9 +1,10 @@
 /* Wobbly Neighbours: waar mag je staan, en hoe loop je ergens naartoe. Weet niets van het scherm. */
-import { maatVan } from './wobblywereld.js?v=1.0.2';
-const VAK = 4, CEL = .5;
+import { maatVan } from './wobblywereld.js?v=1.0.3';
+const VAK = 4;
 export class Bots {
   constructor(w) {
-    this.w = w; this.m = new Map(); this.alles = [];
+    this.w = w; this.cel = w.cel || .5;   // hoe fijn de looproute rekent: in een huis fijner, want een deur is smal
+    this.m = new Map(); this.alles = [];
     for (const d of w.dingen) { const m = d.mt ||= maatVan(d); if (m.vast && !m.z) this.erbij(m.r ? { x: d.x, y: d.y, r: m.r, d } : { x0: m.x0, y0: m.y0, x1: m.x1, y1: m.y1, d }); } for (const v of w.vast) this.erbij({ ...v });
   }
   erbij(s) { this.alles.push(s); const a = s.r ? [s.x - s.r, s.y - s.r, s.x + s.r, s.y + s.r] : [s.x0, s.y0, s.x1, s.y1]; for (let i = Math.floor(a[0] / VAK); i <= Math.floor(a[2] / VAK); i++) for (let j = Math.floor(a[1] / VAK); j <= Math.floor(a[3] / VAK); j++) { const k = i * 1000 + j; let l = this.m.get(k); if (!l) this.m.set(k, l = []); l.push(s); } }
@@ -22,18 +23,18 @@ export class Bots {
   }
   /* ---------- de weg zoeken ---------- */
   rooster() {
-    if (this.g) return this.g; const B = Math.ceil(this.w.b / CEL), D = Math.ceil(this.w.d / CEL), v = new Uint8Array(B * D).fill(1), R = .33; for (const l of this.w.grond) { const k = l.weg ? 2 : l.brug || l.m === 'zebra' ? 1 : 0; if (!k || !l.r) continue; for (let j = Math.max(0, Math.floor(l.r[1] / CEL)); j < Math.min(D, l.r[3] / CEL); j++) for (let i = Math.max(0, Math.floor(l.r[0] / CEL)); i < Math.min(B, l.r[2] / CEL); i++) v[j * B + i] = k; }
+    if (this.g) return this.g; const CEL = this.cel, B = Math.ceil(this.w.b / CEL), D = Math.ceil(this.w.d / CEL), v = new Uint8Array(B * D).fill(1), R = .33; for (const l of this.w.grond) { const k = l.weg ? 2 : l.brug || l.m === 'zebra' ? 1 : 0; if (!k || !l.r) continue; for (let j = Math.max(0, Math.floor(l.r[1] / CEL)); j < Math.min(D, l.r[3] / CEL); j++) for (let i = Math.max(0, Math.floor(l.r[0] / CEL)); i < Math.min(B, l.r[2] / CEL); i++) v[j * B + i] = k; }
     for (const s of this.alles) { const a = s.r ? [s.x - s.r, s.y - s.r, s.x + s.r, s.y + s.r] : [s.x0, s.y0, s.x1, s.y1]; for (let j = Math.max(0, Math.floor((a[1] - R) / CEL)); j <= Math.min(D - 1, (a[3] + R) / CEL); j++) for (let i = Math.max(0, Math.floor((a[0] - R) / CEL)); i <= Math.min(B - 1, (a[2] + R) / CEL); i++) if (Bots.in_(s, (i + .5) * CEL, (j + .5) * CEL, R)) v[j * B + i] = 0; }
     return (this.g = { B, D, v });
   }
-  dichtbij(x, y, max = 14) { const { B, D, v } = this.rooster(), ci = Math.floor(x / CEL), cj = Math.floor(y / CEL); for (let r = 0; r <= max; r++) { let b = -1, bd = 1e9; for (let j = cj - r; j <= cj + r; j++) for (let i = ci - r; i <= ci + r; i++) { if (Math.max(Math.abs(i - ci), Math.abs(j - cj)) !== r || i < 0 || j < 0 || i >= B || j >= D || !v[j * B + i]) continue; const d = Math.hypot((i + .5) * CEL - x, (j + .5) * CEL - y); if (d < bd) { bd = d; b = j * B + i; } } if (b >= 0) return b; } return -1; }
+  dichtbij(x, y, max = 14) { const { B, D, v } = this.rooster(), CEL = this.cel, ci = Math.floor(x / CEL), cj = Math.floor(y / CEL); for (let r = 0; r <= max; r++) { let b = -1, bd = 1e9; for (let j = cj - r; j <= cj + r; j++) for (let i = ci - r; i <= ci + r; i++) { if (Math.max(Math.abs(i - ci), Math.abs(j - cj)) !== r || i < 0 || j < 0 || i >= B || j >= D || !v[j * B + i]) continue; const d = Math.hypot((i + .5) * CEL - x, (j + .5) * CEL - y); if (d < bd) { bd = d; b = j * B + i; } } if (b >= 0) return b; } return -1; }
   pad(x0, y0, x1, y1) {
-    const { B, D, v } = this.rooster(), a = this.dichtbij(x0, y0, 4), z = this.dichtbij(x1, y1); if (a < 0 || z < 0) return null; const zi = z % B, zj = (z / B) | 0, N = B * D; if (!this.ko || this.ko.length !== N) { this.ko = new Float32Array(N); this.van = new Int32Array(N); this.st = new Uint32Array(N); this.beurt = 0; } const { ko, van, st } = this, b = ++this.beurt, hp = [], hw = [];
+    const { B, D, v } = this.rooster(), CEL = this.cel, a = this.dichtbij(x0, y0, 4), z = this.dichtbij(x1, y1); if (a < 0 || z < 0) return null; const zi = z % B, zj = (z / B) | 0, N = B * D; if (!this.ko || this.ko.length !== N) { this.ko = new Float32Array(N); this.van = new Int32Array(N); this.st = new Uint32Array(N); this.beurt = 0; } const { ko, van, st } = this, b = ++this.beurt, hp = [], hw = [];
     const op = (i, f) => { let k = hp.length; hp.push(i); hw.push(f); while (k) { const o = (k - 1) >> 1; if (hw[o] <= f) break; hp[k] = hp[o]; hw[k] = hw[o]; k = o; } hp[k] = i; hw[k] = f; }, af = () => { const r = hp[0], i = hp.pop(), f = hw.pop(); if (hp.length) { let k = 0; for (;;) { let c = 2 * k + 1; if (c >= hp.length) break; if (c + 1 < hp.length && hw[c + 1] < hw[c]) c++; if (hw[c] >= f) break; hp[k] = hp[c]; hw[k] = hw[c]; k = c; } hp[k] = i; hw[k] = f; } return r; };
     const h = (i) => { const dx = Math.abs(i % B - zi), dy = Math.abs(((i / B) | 0) - zj); return Math.max(dx, dy) + .414 * Math.min(dx, dy); }; ko[a] = 0; van[a] = -1; st[a] = b; op(a, h(a)); let klaar = false;
     while (hp.length) { const i = af(); if (i === z) { klaar = true; break; } const x = i % B, y = (i / B) | 0, g = ko[i]; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { if (!dx && !dy) continue; const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= B || ny >= D) continue; const n = ny * B + nx; if (!v[n] || (dx && dy && (!v[y * B + nx] || !v[ny * B + x]))) continue; const c = g + (dx && dy ? 1.414 : 1) * (v[n] === 2 ? 1.35 : 1); if (st[n] !== b || c < ko[n] - 1e-4) { ko[n] = c; van[n] = i; st[n] = b; op(n, c + h(n)); } } }
     if (!klaar) return null; const r = []; for (let i = z; i >= 0; i = van[i]) r.push([(i % B + .5) * CEL, (((i / B) | 0) + .5) * CEL]); r.reverse(); if (this.vrij(x1, y1, .31)) r[r.length - 1] = [x1, y1];
     /* hoeken afsnijden waar je rechtdoor kunt lopen */ const u = [r[0]]; let k = 0; while (k < r.length - 1) { let n = Math.min(r.length - 1, k + 40); while (n > k + 1 && !this.recht(r[k], r[n])) n--; u.push(r[n]); k = n; } return u.slice(1);
   }
-  recht(a, b) { const { B, v } = this.rooster(), n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / .2); let w = 0; for (let i = 0; i <= n; i++) { const q = v[Math.floor((a[1] + (b[1] - a[1]) * i / n) / CEL) * B + Math.floor((a[0] + (b[0] - a[0]) * i / n) / CEL)]; if (!q) return false; if (q === 2) w++; } return w < 14 || v[Math.floor(a[1] / CEL) * B + Math.floor(a[0] / CEL)] === 2; }
+  recht(a, b) { const { B, v } = this.rooster(), CEL = this.cel, n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / .2); let w = 0; for (let i = 0; i <= n; i++) { const q = v[Math.floor((a[1] + (b[1] - a[1]) * i / n) / CEL) * B + Math.floor((a[0] + (b[0] - a[0]) * i / n) / CEL)]; if (!q) return false; if (q === 2) w++; } return w < 14 || v[Math.floor(a[1] / CEL) * B + Math.floor(a[0] / CEL)] === 2; }
 }
