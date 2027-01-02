@@ -46,9 +46,11 @@ kbd { display: inline-block; min-width: 26px; padding: 1px 7px 2px; border: 2px 
 .wn-begin { position: fixed; inset: 0; z-index: 10; display: grid; overflow: auto; background: rgba(75, 53, 84, .18); animation: wn-in .5s; }
 @keyframes wn-in { from { opacity: 0; } }
 .wn-blad { margin: auto; padding: calc(20px + var(--sat)) calc(24px + var(--sar)) calc(20px + var(--sab)) calc(24px + var(--sal)); display: grid; justify-items: center; text-align: center; }
-.wn-logo { margin: 0; stroke-linejoin: round; font: 400 clamp(44px, 9vmin, 92px)/.92 Fredoka, sans-serif; letter-spacing: -.01em; }
-.wn-logo span { display: block; }
-.wn-logo b { display: inline-block; color: var(--papier); -webkit-text-stroke: .17em var(--inkt); paint-order: stroke fill; transform: rotate(var(--d)); animation: wn-wob 2.6s ease-in-out calc(var(--i) * -.23s) infinite; transform-origin: 50% 90%; }
+.wn-logo { margin: 0; font: 400 clamp(44px, 9vmin, 92px)/.92 Fredoka, sans-serif; letter-spacing: -.01em; }
+.wn-logo span { display: grid; justify-content: center; }
+.wn-logo b { display: inline-block; color: var(--papier); transform: rotate(var(--d)); animation: wn-wob 2.6s ease-in-out calc(var(--i) * -.23s) infinite; transform-origin: 50% 90%; }
+.wn-logo i { font-style: normal; grid-area: 1 / 1; white-space: nowrap; }
+.wn-logo .rand b { text-shadow: 0.085em 0.000em 0 var(--inkt), 0.079em 0.033em 0 var(--inkt), 0.060em 0.060em 0 var(--inkt), 0.033em 0.079em 0 var(--inkt), 0.000em 0.085em 0 var(--inkt), -0.033em 0.079em 0 var(--inkt), -0.060em 0.060em 0 var(--inkt), -0.079em 0.033em 0 var(--inkt), -0.085em 0.000em 0 var(--inkt), -0.079em -0.033em 0 var(--inkt), -0.060em -0.060em 0 var(--inkt), -0.033em -0.079em 0 var(--inkt), -0.000em -0.085em 0 var(--inkt), 0.033em -0.079em 0 var(--inkt), 0.060em -0.060em 0 var(--inkt), 0.079em -0.033em 0 var(--inkt); }
 .wn-logo span + span b { color: #ffd34d; }
 @keyframes wn-wob { 50% { transform: rotate(calc(var(--d) * -1)) translateY(-.05em); } }
 .wn-intro { max-width: 520px; margin: 18px 0 0; padding: 12px 22px; border: 3px solid var(--inkt); border-radius: 18px; background: var(--papier); font-size: 18px; text-wrap: balance; }
@@ -90,7 +92,7 @@ kbd { display: inline-block; min-width: 26px; padding: 1px 7px 2px; border: 2px 
 html.tel .wn-minik { width: 104px; height: 104px; border-width: 3px; }
 html.tel .wn-klok { font-size: 13px; bottom: -11px; padding: 0 9px 1px; }
 html.tel .wn-logo { font-size: 38px; }
-html.tel .wn-logo span { display: inline-block; margin: 0 5px; }
+html.tel .wn-logo span { display: inline-grid; margin: 0 5px; }
 html.tel .wn-intro { margin-top: 8px; padding: 6px 16px; font-size: 14.500px; max-width: 600px; border-width: 2.5px; }
 html.tel .wn-of { margin-top: 9px; font-size: 13px; }
 html.tel .wn-blad { padding: 10px calc(12px + var(--sar)) 10px calc(12px + var(--sal)); }
