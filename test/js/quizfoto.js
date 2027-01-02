@@ -1,9 +1,9 @@
 /* Quiz: een foto zoeken op internet. fotoZoek({ begin, kies }) opent het venster; kies({ d, w }) krijgt de foto (verkleind, als data-adres) en het zoekwoord.
    Zonder sleutel en rechtstreeks vanuit de browser: Wikipedia (kent Nederlandse woorden: één duidelijke foto per onderwerp, en de Engelse naam) en daarna Wikimedia Commons (veel foto's, zoekt het best op die Engelse naam).
    Openverse kan niet: dat staat zonder sleutel maar 10 zoekopdrachten per dag toe. Alleen vrije foto's; vraagt de licentie om een naam, dan komt die klein onderin de foto. NIET houdt 18+ tegen (woord, titel en categorieën). */
-import { _t, lang } from './i18n.js?v=1.0.131';
-import { h, IC, toast, venster } from './quizui.js?v=1.0.50';
-import { klein } from './quiznet.js?v=1.0.51';
+import { _t, lang } from './i18n.js?v=1.0.132';
+import { h, IC, toast, venster } from './quizui.js?v=1.0.51';
+import { klein } from './quiznet.js?v=1.0.52';
 const haal = async (u) => { const r = await fetch(u, { signal: AbortSignal.timeout?.(12000), referrerPolicy: 'no-referrer', credentials: 'omit' }); if (!r.ok) throw Object.assign(new Error('http ' + r.status), { status: r.status }); return r.json(); };
 const kaal = (s) => { const e = new DOMParser().parseFromString(String(s || ''), 'text/html').body.textContent.replace(/\s+/g, ' ').trim(); return e.length > 48 ? e.slice(0, 47) + '…' : e; };
 const WM = /^https:\/\/(?:upload|thumb)\.wikimedia\.org\//, API = (host, o) => haal(`https://${host}/w/api.php?` + new URLSearchParams({ action: 'query', format: 'json', formatversion: 2, origin: '*', ...o }));

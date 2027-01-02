@@ -3,8 +3,8 @@
    Ik     je eigen poppetje: beweegt meteen, en schuift zacht bij naar wat de server zegt
    Ander  iemand anders: beweegt vloeiend tussen de laatste twee berichten */
 import { STAP, loopStap, vanByte } from './wobblyloop.js?v=1.0.0';
-import { WERELD } from './wobblywereld.js?v=1.0.1';
-export const VERSIE = 1, CODE = { 4001: 'elders', 4002: 'dut', 4003: 'mag', 4004: 'vol', 4010: 'versie', 4011: 'dag' };
+import { WERELD } from './wobblywereld.js?v=1.0.2';
+export const VERSIE = 2, CODE = { 4001: 'elders', 4002: 'dut', 4003: 'mag', 4004: 'vol', 4010: 'versie', 4011: 'dag' };
 const slaap = (ms) => new Promise((r) => setTimeout(r, ms)), TAU = Math.PI * 2;
 
 export class Lijn {
@@ -73,7 +73,7 @@ export class Klok {
   nu(nu) { return nu - (this.af || 0) - this.ver; }
 }
 export function leesBeeld(v) {
-  const s = { t: v.getUint32(1, true), ep: v.getUint8(5), ack: v.getUint16(6, true), x: v.getFloat32(8, true), y: v.getFloat32(12, true), vx: v.getFloat32(16, true), vy: v.getFloat32(20, true), k: v.getFloat32(24, true), f: v.getUint8(28), l: [] };
+  const s = { t: v.getUint32(1, true), ep: v.getUint8(5), ack: v.getUint16(6, true), x: v.getFloat32(8, true), y: v.getFloat32(12, true), vx: v.getFloat32(16, true), vy: v.getFloat32(20, true), k: v.getFloat32(24, true), f: v.getUint8(28) & 1, tuk: v.getUint8(28) & 2, gv: v.getUint8(28) >> 5, l: [] };
   for (let o = 29; o + 9 <= v.byteLength; o += 9) s.l.push([v.getUint16(o, true), v.getUint16(o + 2, true) / 300, v.getUint16(o + 4, true) / 300, vanByte(v.getUint8(o + 6)), v.getUint8(o + 7) / 25, v.getUint8(o + 8)]); return s;
 }
 export { STAP };
