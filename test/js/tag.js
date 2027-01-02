@@ -1,7 +1,7 @@
 /* Tag (/games/tag): de begin- en lobbypagina's. In de app staat dit in een vak op het tabblad Games, los geopend is het een eigen pagina. Het spel zelf: js/tagspeel.js. */
 import { _t } from './i18n.js?v=1.0.129';
 import { h, IC, toast, venster, vraag, menu, seg, schuif, kies, veld, ls } from './quizui.js?v=1.0.48';
-import { api, begin, brug, IK, Lijn, push } from './tagnet.js?v=1.0.32';
+import { api, begin, brug, IK, Lijn, push } from './tagnet.js?v=1.0.33';
 import { Potje, demo, geluidRij, krachten, WNAAM, WUITLEG, BNAAM } from './tagspeel.js?v=1.0.35';
 import { netjes, STD, STDK, KRACHT, MAX } from './tagspel.js?v=1.0.3';
 import { baan, BANEN } from './tagbaan.js?v=1.0.3';

@@ -2,7 +2,7 @@
    Met een account staat je spaarpot op de server (pb412), zonder account alleen op dit apparaat. */
 import { _t } from './i18n.js?v=1.0.129';
 import { h, toast, venster, vraag, menu, seg, schuif, veld, ls, telOp, confetti } from './quizui.js?v=1.0.48';
-import { api, begin, brug, IK, Lijn } from './tagnet.js?v=1.0.32';
+import { api, begin, brug, IK, Lijn } from './tagnet.js?v=1.0.33';
 import { VLIEG, vlieg, UP, UPMAX, upPrijs, DEEL, VOOR, PRIJS, MAXINV, VELD, STREEP, PREST, HOED, KLEED, POPN, POP0, ROBIN0, heeftKast, netP, koop, verwerk, dagScore, dagVan, dagO, lesO, startO, keus, open as openV } from './maydayregels.js?v=1.0.4';
 import { Wereld, uitslag, deelVan, EINDELOOS, vluchtSec } from './maydayvlucht.js?v=1.0.5';
 import { Beeld, icS, plaatje } from './maydayteken.js?v=1.0.10';

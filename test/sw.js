@@ -1,15 +1,15 @@
 /* Infinitum service worker: offline-start, cache en pushmeldingen (werkt ook als de app dicht is) */
-const VERSION = 'infinitum-test-v2.2.496';   // testversie (/test): eigen cachenaam
+const VERSION = 'infinitum-test-v2.2.497';   // testversie (/test): eigen cachenaam
 // alleen wat je nodig hebt om te starten; de rest (editor, beheer, talen, achtergronden, grapjes) komt erbij zodra je het gebruikt
 const SHELL = [
-  'js/eendgeluid.js?v=1.0.1', 'web.html', 'styles.css?v=2.2.375t', 'js/app.js?v=2.2.480t', 'js/melding.js?v=1.0.60', 'js/zeker.js?v=1.0.57', 'js/tekstmaat.js?v=1.0.0', 'js/feed.js?v=1.0.85',
+  'js/eendgeluid.js?v=1.0.1', 'web.html', 'styles.css?v=2.2.376t', 'js/app.js?v=2.2.481t', 'js/melding.js?v=1.0.60', 'js/zeker.js?v=1.0.57', 'js/tekstmaat.js?v=1.0.0', 'js/feed.js?v=1.0.85',
   'js/maydaykaart.js?v=1.0.1', 'js/speltab.js?v=1.0.55', 'js/spellen.js?v=1.0.42', 'js/feedvid.js?v=1.0.75', 'js/feedveeg.js?v=1.0.0', 'js/wachtrij.js?v=1.0.0', 'js/feedplus.js?v=1.0.73', 'js/feedzoek.js?v=1.0.62',
   'js/feedsamen.js?v=1.0.73', 'js/feedpop.js?v=1.0.53', 'js/feedhype.js?v=1.0.44', 'js/feedcijfers.js?v=1.0.37', 'js/feedleeg.js?v=1.0.33', 'js/video.js?v=1.0.66', 'js/jam.js?v=1.0.78', 'js/shoppg.js?v=1.0.92',
-  'js/lbpg.js?v=1.0.91', 'js/invpg.js?v=1.0.91', 'js/ailog.js?v=1.0.90', 'js/quests.js?v=1.0.95', 'js/ideeen.js?v=1.0.57', 'js/giveaways.js?v=1.0.94', 'js/firebase.js?v=1.0.19s1', 'js/db.js?v=1.0.33',
-  'js/pb.js?v=2.2.13s1', 'js/i18n.js?v=1.0.129', 'js/langui.js?v=1.0.114', 'js/spraak.js?v=1.0.102', 'js/status.js?v=1.0.28', 'js/flits.js?v=1.0.0', 'js/legal.js?v=1.2.116', 'js/admin-tools.js?v=2.0.90',
-  'js/maakscherm.js?v=1.0.84', 'js/verhaal.js?v=1.0.89', 'js/streakr.js?v=2.3.142', 'js/lastfm.js?v=2.4.162', 'js/games.js?v=1.0.127', 'js/musicprofile.js?v=1.3.121', 'js/player.js?v=1.0.128', 'js/call.js?v=2.4.125',
+  'js/lbpg.js?v=1.0.91', 'js/invpg.js?v=1.0.91', 'js/ailog.js?v=1.0.90', 'js/quests.js?v=1.0.95', 'js/ideeen.js?v=1.0.57', 'js/giveaways.js?v=1.0.94', 'js/firebase.js?v=1.0.20', 'js/db.js?v=1.0.33',
+  'js/pb.js?v=2.2.14', 'js/i18n.js?v=1.0.129', 'js/langui.js?v=1.0.114', 'js/spraak.js?v=1.0.102', 'js/status.js?v=1.0.28', 'js/flits.js?v=1.0.0', 'js/legal.js?v=1.2.117', 'js/admin-tools.js?v=2.0.90',
+  'js/maakscherm.js?v=1.0.84', 'js/verhaal.js?v=1.0.89', 'js/streakr.js?v=2.3.143', 'js/lastfm.js?v=2.4.162', 'js/games.js?v=1.0.127', 'js/musicprofile.js?v=1.3.121', 'js/player.js?v=1.0.128', 'js/call.js?v=2.4.126',
   'js/camera.js?v=2.4.117', 'js/sfx.js?v=2.4.4', 'js/arrow-menu.js?v=2.4.3', 'js/pip.js?v=2.4.117', 'js/herlaad.js?v=1.0.27', 'js/dock.js?v=2.0.124', 'js/fs-idle.js?v=2.4.2', 'js/fs.js?v=2.4.2',
-  'js/share-quality.js?v=2.4.114', 'js/voice.js?v=2.4.125', 'js/tickets.js?v=1.2.124', 'js/forum.js?v=1.3.122', 'js/polls.js?v=1.2.134', 'js/sched.js?v=1.2.131', 'js/gif.js?v=1.2.133', 'js/embed.js?v=2.4.120',
+  'js/share-quality.js?v=2.4.114', 'js/voice.js?v=2.4.126', 'js/tickets.js?v=1.2.124', 'js/forum.js?v=1.3.122', 'js/polls.js?v=1.2.134', 'js/sched.js?v=1.2.131', 'js/gif.js?v=1.2.133', 'js/embed.js?v=2.4.120',
   'js/zoom.js?v=1.2.21', 'js/volume.js?v=1.3.118', 'js/echo-guard.js?v=1.3.118', 'js/macgeluid.js?v=1.0.30', 'js/audio-fx.js?v=1.3.118', 'js/audio-settings.js?v=1.3.118', 'js/dj.js?v=2.0.117', 'js/emoji.js?v=1.2.131',
   'manifest.webmanifest', 'manifest-xm.webmanifest', 'js/pwa-icon.js?v=1.0.0', 'assets/favicon.svg', 'assets/favicon-plus.svg', 'assets/favicon-prime.svg', 'assets/streakr-flame.svg', 'assets/infinitum-logo.svg',
   'assets/infinitum-logo-plus.svg', 'assets/infinitum-logo-prime.svg', 'assets/logo-dark.svg', 'assets/hero-background.svg', 'assets/icons/icon-192.png',
@@ -17,13 +17,13 @@ const SHELL = [
 // games, de Feed-pagina, de homepage en losse schermen: pas bewaren als je ze een keer opent. Had je ze al, dan gaan ze bij een update mee
 const LATER = [
   './', 'site/landing.css?v=15', 'site/landing.js?v=42', 'site/demo.js?v=4', 'site/lang.js?v=1', 'index.html', 'upgrade.html', 'js/gifav.js?v=1.0.0',
-  'games/mayday/', 'games/mayday/mayday.css?v=1.0.11', 'js/maydaystart.js?v=1.0.11', 'js/mayday.js?v=1.0.20', 'js/maydayreis.js?v=1.0.1', 'js/maydayplattegrond.js?v=1.0.4', 'js/maydayregels.js?v=1.0.4', 'js/maydayvlucht.js?v=1.0.5',
+  'games/mayday/', 'games/mayday/mayday.css?v=1.0.11', 'js/maydaystart.js?v=1.0.12', 'js/mayday.js?v=1.0.21', 'js/maydayreis.js?v=1.0.1', 'js/maydayplattegrond.js?v=1.0.4', 'js/maydayregels.js?v=1.0.4', 'js/maydayvlucht.js?v=1.0.5',
   'js/maydayteken.js?v=1.0.10', 'js/maydaycabine.js?v=1.0.7', 'js/maydaymaat.js?v=1.0.5', 'js/maydayprent.js?v=1.0.5', 'js/maydayinkt.js?v=1.0.0', 'js/maydaytoestel.js?v=1.0.7', 'js/maydaywereld.js?v=1.0.6', 'assets/fonts/londrina-solid.woff2',
   'assets/fonts/overpass.woff2', 'js/maydaytekst.js?v=1.0.16', 'js/maydayklus.js?v=1.0.17', 'js/maydayklank.js?v=1.0.16', 'js/maydaymuziek.js?v=1.0.13', 'js/maydayspeel.js?v=1.0.19', 'games/tag/', 'games/tag/tag.css?v=1.0.5',
-  'games/tag/pop1.svg?v=1', 'games/tag/pop2.svg?v=1', 'games/tag/pop3.svg?v=1', 'js/tag.js?v=1.0.36', 'js/tagnet.js?v=1.0.32', 'js/tagspeel.js?v=1.0.35', 'js/tagspel.js?v=1.0.3', 'js/tagbaan.js?v=1.0.3',
+  'games/tag/pop1.svg?v=1', 'games/tag/pop2.svg?v=1', 'games/tag/pop3.svg?v=1', 'js/tag.js?v=1.0.37', 'js/tagnet.js?v=1.0.33', 'js/tagspeel.js?v=1.0.35', 'js/tagspel.js?v=1.0.3', 'js/tagbaan.js?v=1.0.3',
   'js/tagbot.js?v=1.0.3', 'js/tagachter.js?v=1.0.26', 'js/tagteken.js?v=1.0.33', 'js/tagpop.js?v=1.0.32', 'js/tagklank.js?v=1.0.33', 'feed/', 'feed/feed.css?v=1.0.1', 'js/feedgast.js?v=1.0.22',
-  'games/quiz/', 'games/quiz/quiz.css?v=1.0.12', 'js/quiz.js?v=1.0.50', 'js/quizui.js?v=1.0.48', 'js/quiznet.js?v=1.0.48', 'js/quizmaak.js?v=1.0.49', 'js/quizfoto.js?v=1.0.19', 'js/quizspel.js?v=1.0.50',
-  'js/quizpop.js?v=1.0.48', 'js/quizsamen.js?v=1.0.46', 'js/quizsnel.js?v=1.0.47', 'js/quizklank.js?v=1.0.47', 'js/quizvolume.js?v=1.0.40', 'js/quizgeluid.js?v=1.0.48', 'js/quizqr.js?v=1.0.0', 'js/aitek.js?v=1.0.0',
+  'games/quiz/', 'games/quiz/quiz.css?v=1.0.12', 'js/quiz.js?v=1.0.51', 'js/quizui.js?v=1.0.48', 'js/quiznet.js?v=1.0.49', 'js/quizmaak.js?v=1.0.50', 'js/quizfoto.js?v=1.0.20', 'js/quizspel.js?v=1.0.51',
+  'js/quizpop.js?v=1.0.49', 'js/quizsamen.js?v=1.0.47', 'js/quizsnel.js?v=1.0.48', 'js/quizklank.js?v=1.0.47', 'js/quizvolume.js?v=1.0.40', 'js/quizgeluid.js?v=1.0.48', 'js/quizqr.js?v=1.0.0', 'js/aitek.js?v=1.0.0',
 ];
 
 /* Kaartplaatjes van OpenStreetMap die je al bekeek: bewaren op dit apparaat (de nieuwste 800, ongeveer 15 MB). Is er een ouder dan de dienst zelf aangeeft, dan zie je hem meteen en komt er op de achtergrond een nieuwe.
@@ -48,7 +48,7 @@ async function kaartTegel(e) {
   return hit;
 }
 
-/* ---------- sneller starten (testsite) ----------
+/* ---------- sneller starten ----------
    Een js- of css-bestand met een versienummer verandert nooit: verandert het, dan krijgt het een ander nummer. Zo'n bestand komt dus meteen van dit apparaat.
    Uitzondering is db.js, dat altijd hetzelfde nummer houdt. De pagina zelf komt altijd vers van de server, dus updates komen direct binnen.
    Vlak na een update kan GitHub nog even een oud bestand onder het nieuwe nummer geven. Daarom kijken we alles wat in de eerste 12 minuten bewaard is later
@@ -58,7 +58,7 @@ const vast = (url) => url.origin === self.location.origin && /\/(js\/.+\.js|styl
 const infoLees = async (c) => { const r = await c.match(INFO).catch(() => null); return r ? r.json().catch(() => null) : null; };
 const infoZet = (c, d) => c.put(INFO, new Response(JSON.stringify(d)));
 async function klaarzetten() {
-  const c = await caches.open(VERSION), oud = [];   // oud: wat de vorige testversie al had én heeft nagekeken
+  const c = await caches.open(VERSION), oud = [];   // oud: wat de vorige versie al had én heeft nagekeken
   for (const k of await caches.keys()) if (k !== VERSION && k.startsWith('infinitum-test-v')) { const o = await caches.open(k), d = await infoLees(o); if (d) oud.push({ o, ok: d.ok, paden: new Set((await o.keys()).map((r) => new URL(r.url).pathname)) }); }
   await infoZet(c, { at: Date.now(), ok: false });
   const haal = async (u) => {
